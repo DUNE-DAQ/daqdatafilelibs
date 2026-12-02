@@ -9,6 +9,8 @@
 #include "daqdatafilelibs/SourceIDGeoIDMapUtils.hpp"
 
 #include <algorithm>
+#include <cstddef>
+#include <cstdint>
 #include <set>
 #include <utility>
 #include <vector>
@@ -94,9 +96,8 @@ get_all_geo_ids(const SourceIDGeoIDMap& geo_id_map)
 std::set<GeoID>
 get_geo_ids(const SourceIDGeoIDMap& geo_id_map, detdataformats::DetID::Subdetector subdetector)
 {
-  return matching_geo_ids(geo_id_map, [&](const SourceIDGeoIDMapEntry& entry) {
-    return entry.geo_id.subdetector() == subdetector;
-  });
+  return matching_geo_ids(
+    geo_id_map, [&](const SourceIDGeoIDMapEntry& entry) { return entry.geo_id.subdetector() == subdetector; });
 }
 
 SourceIDGeoIDMap

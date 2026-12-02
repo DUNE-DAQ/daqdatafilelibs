@@ -97,9 +97,7 @@ public:
             const FileMetadata& metadata,
             const daqdataformats::SourceIDGeoIDMap& geo_id_map) override;
   bool record_exists(const daqdataformats::RecordID& record_id) override;
-  void write_record(const RecordIndex& index,
-                    const BlobView& header,
-                    const std::vector<BlobView>& fragments) override;
+  void write_record(const RecordIndex& index, const BlobView& header, const std::vector<BlobView>& fragments) override;
   void discard_record(const daqdataformats::RecordID& record_id) override;
   FileStats get_stats() const override;
   void close(const FileMetadata& final_metadata) override;
