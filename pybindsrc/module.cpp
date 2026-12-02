@@ -19,10 +19,10 @@ PYBIND11_MODULE(_daq_daqdatafilelibs_py, m)
   m.doc() = "C++ implementation of the daqdatafilelibs modules: format-independent raw data file reading and writing";
 
   register_file_metadata(m);
+  register_record_index(m); // before the reader, whose methods take a SourceIDSelector
   register_raw_data_file(m);
   register_file_utils(m);
   register_recovery(m);
-  register_record_index(m);
 }
 
 } // namespace dunedaq::daqdatafilelibs::python
