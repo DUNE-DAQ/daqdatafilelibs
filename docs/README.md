@@ -16,7 +16,7 @@ auto reader = daqdatafilelibs::open_raw_data_file("/data/np04hd_raw_run012345_00
 auto const& metadata = reader->get_metadata(); // run number, file index, application name, ...
 
 for (auto const& record_id : reader->get_record_ids()) {
-  daqdataformats::SourceIDSelector tpc;
+  daqdatafilelibs::SourceIDSelector tpc;
   tpc.subdetector = detdataformats::DetID::Subdetector::kHD_TPC;
   for (auto const& fragment : reader->get_fragments(record_id, tpc)) {
     // ...
@@ -26,7 +26,7 @@ for (auto const& record_id : reader->get_record_ids()) {
 ```
 
 - `open_raw_data_file()` picks the backend from the file extension: `.hdf5` loads the `hdf5` backend plugin. An in-progress `.writing` suffix, and the `.copied` suffix that the file transfer system adds, are ignored when choosing, in any order (so `x.hdf5.copied` and `x.hdf5.writing.copied` are read as HDF5). For any other name, pass the backend name explicitly.
-- Each record's `daqdataformats::RecordIndex` (header SourceID, plus the fragment SourceIDs with their fragment types and subdetectors) is the source of truth for what the record contains. Fragments are found by SourceID, never by format-specific locations.
+- Each record's `daqdatafilelibs::RecordIndex` (header SourceID, plus the fragment SourceIDs with their fragment types and subdetectors) is the source of truth for what the record contains. Fragments are found by SourceID, never by format-specific locations.
 - Errors are ERS issues from `daqdatafilelibs/Issues.hpp`:
   - `RecordIDNotFound`: the record isn't in the file.
   - `SourceIDNotFound`: the SourceID isn't in the record.

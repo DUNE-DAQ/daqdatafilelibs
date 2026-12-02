@@ -10,7 +10,7 @@ This document describes the code as it is, for developers who review or use the 
 | daqdatafilelibs | `wketchum/rdf-06-python` | `eba8f5d` | everything (rdf-04 core, at `0a0bf65`, plus rdf-06 Python) |
 | hdf5libs | `wketchum/rdf-09-hdf5libs-deprecated` | `0115492` | the HDF5 backend, as the worked example of a backend (rdf-05 at `879965f`) |
 | dfmodules | `wketchum/rdf-07b-geoid-map` | `a3ff1b9` | `FileDataStore`, briefly |
-| daqdataformats | `wketchum/rdf-03-record-index` | `b78ddbd` | `RecordID`, `RecordIndex`, `SourceIDSelector`, `SourceIDGeoIDMap`, as far as daqdatafilelibs uses them |
+| daqdataformats | `wketchum/rdf-03-record-index` | (this pass, not yet committed) | `RecordID`, the `Record` concept, the core `SourceIDGeoIDMap`, as far as daqdatafilelibs uses them. `RecordIndex`, `FragmentInfo` and `SourceIDSelector` are no longer there; they moved to daqdatafilelibs |
 | detdataformats | `wketchum/rdf-02-geoid` | `2578423` | `GeoID` |
 
 Paths without a repository name are relative to the daqdatafilelibs repository, for example
@@ -67,14 +67,14 @@ every format. A format provides only a small storage interface, a `ReaderBackend
 
 **Out of scope**
 - The on-disk format. HDF5 lives in hdf5libs as the `hdf5` plugin.
-- The record model types, which live in daqdataformats and detdataformats.
+- The record model types (`RecordID`, `Fragment`, `TriggerRecord`, `TimeSlice`, the `Record` concept, the core `SourceIDGeoIDMap`), which live in daqdataformats and detdataformats. The record index types are in this package.
 - DataStore logic such as rollover, retries and opmon. That lives in dfmodules' `FileDataStore`.
 
 ```mermaid
 flowchart TB
     det["detdataformats<br/>GeoID, DetID"]
-    daq["daqdataformats<br/>RecordID, RecordIndex, SourceIDSelector,<br/>SourceIDGeoIDMap, Fragment, TriggerRecord, TimeSlice"]
-    rdf["daqdatafilelibs<br/>RawDataFileReader / RawDataFileWriter<br/>ReaderBackend / WriterBackend, plugin factory<br/>FileMetadata, FileUtils, recovery, in-memory test double"]
+    daq["daqdataformats<br/>RecordID, Record concept, SourceIDGeoIDMap (core),<br/>Fragment, TriggerRecord, TimeSlice"]
+    rdf["daqdatafilelibs<br/>RecordIndex, SourceIDSelector, FragmentInfo,<br/>SourceIDGeoIDMap utilities<br/>RawDataFileReader / RawDataFileWriter<br/>ReaderBackend / WriterBackend, plugin factory<br/>FileMetadata, FileUtils, recovery, in-memory test double"]
     h5["hdf5libs<br/>HDF5ReaderBackend / HDF5WriterBackend (plugin hdf5)<br/>HDF5RawDataFile (deprecated facade)"]
     dfm["dfmodules<br/>FileDataStore, HDF5DataStore"]
     trg["trigger, trgtools"]
@@ -101,10 +101,10 @@ daqdatafilelibs links cetlib, cetlib_except, ers, daqdataformats and detdataform
 
 ## 2. Design principles
 
-**1. The record index is the source of truth.** Every record has a `daqdataformats::RecordIndex`
+**1. The record index is the source of truth.** Every record has a `daqdatafilelibs::RecordIndex`
 that lists its header SourceID and, for each fragment, its SourceID with fragment type and
-subdetector. The writer builds the index from the record itself (`RecordIndex::from(...)` in
-`src/RawDataFileWriter.cpp`), and the backend stores it. The reader answers every question about a
+subdetector. The writer builds the index from the record itself (`make_record_index(...)` in
+`src/RawDataFileWriter.cpp`, called from the private template `write_any()`), and the backend stores it. The reader answers every question about a
 record from its index:
 - a SourceID that isn't in the index gives `SourceIDNotFound`;
 - a SourceID that is in the index but whose bytes can't be read gives `RecordPartUnreadable`;
@@ -623,8 +623,6 @@ classDiagram
         -RecordID m_record_id
         -SourceID m_header_source_id
         -map~SourceID,FragmentInfo~ m_fragments
-        +from(TriggerRecord)$ RecordIndex
-        +from(TimeSlice)$ RecordIndex
         +add_fragment(SourceID, FragmentInfo) void
         +get_record_id() RecordID
         +get_header_source_id() SourceID
@@ -632,9 +630,15 @@ classDiagram
         +contains_fragment(SourceID) bool
         +get_fragment_info(SourceID) optional~FragmentInfo~
         +get_fragment_source_ids(SourceIDSelector) set~SourceID~
-        +get_source_ids_by_fragment_type() map
-        +get_source_ids_by_subdetector() map
-        +get_source_ids_by_subsystem() map
+    }
+
+    class Record {
+        <<concept>>
+        +get_record_id() RecordID
+        +get_run_number() run_number_t
+        +get_header_source_id() SourceID
+        +get_header_ref() header with get_storage_location(), get_total_size_bytes()
+        +get_fragments_ref() fragments
     }
 
     class GeoID {
@@ -649,42 +653,62 @@ classDiagram
 
     class SourceIDGeoIDMap {
         -map#60;SourceID,vector#60;GeoID#62;#62; m_geo_ids
-        +from_encoded(encoded_map_t)$ SourceIDGeoIDMap
-        +to_encoded() encoded_map_t
+        +SourceIDGeoIDMap()
+        +SourceIDGeoIDMap(vector entries)
+        +SourceIDGeoIDMap(raw buffer)
         +add(SourceID, GeoID) void
+        +empty() bool
+        +get_num_entries() size_t
+        +at(index) entry
+        +get_total_size_bytes() size_t
+        +get_storage_location() void*
         +get_geo_ids(SourceID) vector~GeoID~
         +get_source_id(GeoID) optional~SourceID~
-        +get_source_ids(GeoID) vector~SourceID~
-        +get_shared_geo_ids() set~GeoID~
-        +restricted_to(RecordIndex) SourceIDGeoIDMap
     }
 
+    class SourceIDGeoIDMapUtils {
+        <<free functions>>
+        +geo_id_map_from_encoded(encoded_geo_id_map_t) SourceIDGeoIDMap
+        +geo_id_map_to_encoded(SourceIDGeoIDMap) encoded_geo_id_map_t
+        +get_source_ids(map, GeoID) vector~SourceID~
+        +get_shared_geo_ids(map) set~GeoID~
+        +get_all_geo_ids(map) set~GeoID~
+        +get_geo_ids(map, Subdetector) set~GeoID~
+        +restricted_to(map, RecordIndex) SourceIDGeoIDMap
+    }
+
+    RecordIndex ..> Record : make_record_index(Record auto) builds
+    SourceIDGeoIDMapUtils ..> SourceIDGeoIDMap : queries
     RecordIndex *-- "1" RecordID
     RecordIndex *-- "0..*" FragmentInfo : one per fragment SourceID
     RecordIndex ..> SourceIDSelector : filters with
     SourceIDGeoIDMap *-- "0..*" GeoID : per SourceID
 ```
 
-How daqdatafilelibs uses them (`daqdataformats:include/daqdataformats/RecordIndex.hpp`,
-`SourceIDGeoIDMap.hpp`, `RecordID.hpp`, `detdataformats:include/detdataformats/GeoID.hpp`):
+`RecordIndex`, `FragmentInfo` and `SourceIDSelector` are in this package (`include/daqdatafilelibs/RecordIndex.hpp`, namespace `dunedaq::daqdatafilelibs`). The rest come from `daqdataformats:include/daqdataformats/Record.hpp`, `SourceIDGeoIDMap.hpp`, `RecordID.hpp` and `detdataformats:include/detdataformats/GeoID.hpp`. The free functions on `SourceIDGeoIDMap` are in `include/daqdatafilelibs/SourceIDGeoIDMapUtils.hpp`. How daqdatafilelibs uses them:
 - **`RecordID`** is (number, sequence). `number` is `uint64_t`, and holds a trigger number or a
   timeslice number. It is ordered with `<=>`, and is the key everywhere: the reader's
   `set<RecordID>`, the index cache, and the backend calls. TimeSlices use sequence 0
-  (`RecordIndex::from(TimeSlice)`).
-- **`RecordIndex::from(record)`** takes the header's element ID as the header SourceID. For each
+  (`make_record_index()` on a TimeSlice).
+- **`daqdataformats::Record`** is a C++20 concept, satisfied by `TriggerRecord` and `TimeSlice`. It requires `get_record_id()`, `get_run_number()`, `get_header_source_id()`, `get_header_ref().get_storage_location()`, `get_header_ref().get_total_size_bytes()` and `get_fragments_ref()`. `RawDataFileWriter::write(TriggerRecord)` and `write(TimeSlice)` both call one private template, `write_any()`, which uses only the concept (`src/RawDataFileWriter.cpp`).
+- **`make_record_index(const Record auto&)`** (a free function template, which replaced `RecordIndex::from`) takes the header's SourceID from `get_header_source_id()`. For each
   fragment it records `get_element_id()` with its fragment type and its detector ID as subdetector.
   The fragments are a `std::map<SourceID, FragmentInfo>`, so one SourceID has one entry.
 - **`SourceIDSelector`** has three optional criteria (subsystem, fragment type, subdetector),
   combined with AND. An empty selector matches everything. All of the reader's selector parameters
   default to `{}`.
-- **`SourceIDGeoIDMap`** is stored once per file and read once at open. The reader's
+- **`SourceIDGeoIDMap`** in daqdataformats is the core only: the constructors (empty, entries vector, raw buffer), `add`, `empty`, `get_num_entries`, `at`, `get_total_size_bytes`, `get_storage_location`, `get_geo_ids(SourceID)`, `get_source_id(GeoID)` and `==`. `get_entries()` is gone. The encoded form (`geo_id_map_from_encoded`, `geo_id_map_to_encoded`, type `encoded_geo_id_map_t`) and the queries (`get_source_ids(map, geo_id)`, `get_shared_geo_ids`, `get_all_geo_ids`, `get_geo_ids(map, subdetector)`, `restricted_to(map, index)`) are free functions in `SourceIDGeoIDMapUtils.hpp`. The groupings `get_source_ids_by_fragment_type`, `_by_subdetector` and `_by_subsystem` were removed from `RecordIndex`. The map is stored once per file and read once at open. The reader's
   `get_geo_ids(record, selector)` returns the GeoIDs of the selected fragments that are actually
-  present in the record (`src/RawDataFileReader.cpp`). `add()` refuses to give a GeoID to a second
-  SourceID (`std::invalid_argument`), but a stored map read with `from_encoded()` may break that
+  present in the record (`src/RawDataFileReader.cpp`). `add()` is strict: it refuses to give a GeoID to a second
+  SourceID (`std::invalid_argument`), but a stored map read with `geo_id_map_from_encoded()` may break that
   rule. In that case the reader logs `SharedGeoIDs` at open, and `get_source_id()` gives `nullopt`
   for those GeoIDs.
 - **`GeoID`** packs four 16-bit fields into a `uint64_t` (detector in bits 0-15, crate 16-31,
   slot 32-47, stream 48-63). This is the canonical encoding used in the stored map.
+
+#### Why `RecordIndex` lives here
+
+`RecordIndex` is the reader's table of contents for a record: which SourceIDs the record holds, with the fragment type and subdetector of each. The HDF5 backend fills it from the record-level attributes it stores. Every user of the index is file I/O (the writer, the reader, the backends and the tools that copy or select records), so it sits in the file layer and not in daqdataformats. daqdataformats keeps only what describes a record in memory, plus the `Record` concept that lets this package build an index from a TriggerRecord or a TimeSlice without naming either.
 
 ---
 
@@ -796,7 +820,7 @@ sequenceDiagram
 
     loop for each record
         C->>W: write(trigger_record)
-        W->>W: BlobViews of header and fragments, RecordIndex::from(record)
+        W->>W: BlobViews of header and fragments, make_record_index(record) through write_any()
         W->>W: FileClosed if not open, RecordTypeMismatch if the type differs
         W->>B: record_exists(rid)
         opt record already in the file
@@ -1075,6 +1099,7 @@ Module `_daq_daqdatafilelibs_py` (`pybindsrc/`). Everything in it is re-exported
 |---|---|
 | Metadata (`file_metadata.cpp`) | `RecordType` (`kUnknown`, `kTriggerRecord`, `kTimeSlice`), `record_type_to_string`, `string_to_record_type`, `FileStats`, `FileMetadata` (all fields read-write, `==`, `__repr__`) |
 | Reader and writer (`raw_data_file.cpp`) | `ReaderBackend`, `WriterBackend` (base classes only, so that format modules can bind subclasses), `RawDataFileReader`, `RawDataFileWriter` (with the static property `s_default_inprogress_suffix`), `backend_name_from_path`, `open_raw_data_file(path, backend_name="")`, `create_raw_data_file(file_name, metadata, geo_id_map=SourceIDGeoIDMap(), backend_name="", inprogress_suffix=".writing")` |
+| Record index (`record_index.cpp`) | `FragmentInfo`, `SourceIDSelector`, `RecordIndex` (`RecordIndex.from_record(record)` is the static form of `make_record_index`, for a TriggerRecord or a TimeSlice), and the `SourceIDGeoIDMap` functions as module functions: `geo_id_map_from_encoded`, `geo_id_map_to_encoded`, `get_source_ids`, `get_shared_geo_ids`, `get_all_geo_ids`, `get_geo_ids`, `restricted_to` |
 | In-memory store (`raw_data_file.cpp`) | `in_memory_file_exists(path)`, `remove_in_memory_file(path)`, `clear_in_memory_files()` |
 | File utilities (`file_utils.cpp`) | `FilenameParams`, `make_file_name`, `make_timestamp_string(seconds_since_epoch)`, `add_timestamp_suffix(file_name, extension, seconds_since_epoch)`, `get_free_space` (`None` on failure) |
 | Recovery (`recovery.cpp`) | `RecoveryScan`, `RecoveryReport` (read-only fields, `str()` = `to_string`), `recover_raw_data_file(path, apply=False, backend_name="", inprogress_suffix=".writing")` |
@@ -1105,7 +1130,7 @@ Binding choices:
 | `create(path, record_type, geo_id_map=None, backend="", inprogress_suffix=None, **metadata)` | Returns the C++-mirror `RawDataFileWriter`, which is a context manager. `record_type` is `"TriggerRecord"`, `"TimeSlice"` or a `RecordType`. Keywords set other `FileMetadata` fields. Unknown fields, and `stats`, `closing_timestamp_ms` and `layout_version`, give `TypeError`. Also not exported by `*` |
 | `RawDataFile` | A file open for reading. Wraps a `RawDataFileReader` (attribute `reader`). Properties: `path`, `metadata`, `record_type` (a string), `geo_id_map`, `backend`, `record_ids` (sorted list). `len()`, `in`, iteration in record order, `records()`, and `f[rid]`, where `rid` is a `RecordID`, an `int` (sequence 0) or a `(number, sequence)` pair. A missing record gives `KeyError`. It is a context manager with the same add-note rule as above |
 | `Record` | One record, read lazily. On construction it holds only its index (`reader.get_record_index`). Attributes and properties: `id`, `index`, `number`, `sequence`, `header_source_id`, `header` (TimeSliceHeader for `"TimeSlice"` files, else TriggerRecordHeader). Methods: `source_ids(...)`, `geo_ids(...)` (both sorted), `fragment(source_id)`, `fragments(...)` (a generator in SourceID order), `assemble()` (the whole TriggerRecord or TimeSlice). `iter()` gives the fragments, and `len()` the number of fragments |
-| `make_selector(subsystem=None, fragment_type=None, subdetector=None)` | A `daqdataformats.SourceIDSelector`. Each criterion may be an enum value or its name, e.g. `"Detector_Readout"`, `"WIBEth"`, `"HD_TPC"`. Unknown names give `ValueError` |
+| `make_selector(subsystem=None, fragment_type=None, subdetector=None)` | A `daqdatafilelibs.SourceIDSelector`. Each criterion may be an enum value or its name, e.g. `"Detector_Readout"`, `"WIBEth"`, `"HD_TPC"`. Unknown names give `ValueError` |
 | `as_record_id(x)` | A `RecordID` from a `RecordID`, an `int` or a 2-sequence. Anything else gives `TypeError` |
 
 Example, from the module docstring and `hdf5libs:test/python/test_python_api.py`:
@@ -1196,7 +1221,7 @@ the same attribute names, types and order as `HDF5RawDataFile` wrote.
 |---|---|
 | `open` | Opens `ReadOnly` (or `ReadWrite` with `allow_writing`). Reads `filelayout_params`/`filelayout_version`, or else logs `MissingFileLayout` (info) and uses version 0. The `record_type` attribute must match the layout's record name prefix for version 2 and later, else `BadRecordType` |
 | `read_metadata` | File attributes into `FileMetadata`. Timestamps are read as integers or as decimal strings (before version 6). `file_recovery_timestamp` goes into `recovery_timestamp_ms`. `layout_version` is the layout version |
-| `read_geo_id_map` | The file-level map, through `HDF5SourceIDHandler`, then `SourceIDGeoIDMap::from_encoded` |
+| `read_geo_id_map` | The file-level map, through `HDF5SourceIDHandler`, then `daqdatafilelibs::geo_id_map_from_encoded` |
 | `read_record_ids` | Top-level groups named exactly `<prefix><digits>[.<digits>]`. Others are ignored |
 | `read_record_index` | Version 3 and later: from the stored record-level maps. A SourceID listed under two fragment types gives `DuplicateSourceIDInRecord` (a warning, once per file), and the type named in its dataset path is kept. Version 2 and earlier (legacy, read-only): scans the record's dataset paths, takes SourceIDs from the paths through the layout, and stores no fragment types or subdetectors. The header gets the default (invalid) SourceID. The header's SourceID is never listed as a fragment |
 | `read_blob` | `read_dataset(get_dataset_path(record_id, source_id))` into `allocate_blob` memory |
@@ -1285,7 +1310,7 @@ and HDF5 backends do.
      `FileOpenFailed`).
    - `read_metadata()`: fill every `FileMetadata` field that the file stores. Set `record_type`
      (`kUnknown` is allowed, and passes the reader's type checks). Leave missing closing values at 0.
-   - `read_geo_id_map()`: return the map as stored, through `SourceIDGeoIDMap::from_encoded` if you
+   - `read_geo_id_map()`: return the map as stored, through `daqdatafilelibs::geo_id_map_from_encoded` if you
      store the encoded form.
    - `read_record_ids()`: every record in the file. Be strict about what counts as a record (see
      HDF5's well-formed-name rule).
@@ -1352,7 +1377,7 @@ public:
   daqdatafilelibs::FileMetadata read_metadata() override;
   daqdataformats::SourceIDGeoIDMap read_geo_id_map() override;
   std::set<daqdataformats::RecordID> read_record_ids() override;
-  daqdataformats::RecordIndex read_record_index(const daqdataformats::RecordID& record_id) override;
+  daqdatafilelibs::RecordIndex read_record_index(const daqdataformats::RecordID& record_id) override;
   daqdatafilelibs::Blob read_blob(const daqdataformats::RecordID& record_id,
                                     const daqdataformats::SourceID& source_id) override;
   void close() override;                                       // release even when throwing
@@ -1368,7 +1393,7 @@ public:
             const daqdatafilelibs::FileMetadata& metadata,
             const daqdataformats::SourceIDGeoIDMap& geo_id_map) override;
   bool record_exists(const daqdataformats::RecordID& record_id) override;
-  void write_record(const daqdataformats::RecordIndex& index,
+  void write_record(const daqdatafilelibs::RecordIndex& index,
                     const daqdatafilelibs::BlobView& header,
                     const std::vector<daqdatafilelibs::BlobView>& fragments) override;
   daqdatafilelibs::FileStats get_stats() const override { return m_stats; }
@@ -1405,7 +1430,7 @@ MyReaderBackend::close()
 }
 
 void
-MyWriterBackend::write_record(const daqdataformats::RecordIndex& index,
+MyWriterBackend::write_record(const daqdatafilelibs::RecordIndex& index,
                               const daqdatafilelibs::BlobView& header,
                               const std::vector<daqdatafilelibs::BlobView>& fragments)
 {
