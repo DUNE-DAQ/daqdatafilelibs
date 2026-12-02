@@ -6,8 +6,8 @@
  * received with this code.
  */
 
-#include "rawdatafilelibs/BackendFactory.hpp"
-#include "rawdatafilelibs/Issues.hpp"
+#include "daqdatafilelibs/BackendFactory.hpp"
+#include "daqdatafilelibs/Issues.hpp"
 
 #include "cetlib/BasicPluginFactory.h"
 #include "cetlib_except/exception.h"
@@ -17,7 +17,7 @@
 #include <string>
 #include <vector>
 
-namespace dunedaq::rawdatafilelibs {
+namespace dunedaq::daqdatafilelibs {
 
 namespace {
 const std::string plugin_type = "duneRawDataFileBackend"; // NOLINT(cert-err58-cpp)
@@ -124,4 +124,4 @@ create_raw_data_file(const std::string& file_name,
     make_writer_backend(name, file_name), file_name, metadata, geo_id_map, inprogress_suffix);
 }
 
-} // namespace dunedaq::rawdatafilelibs
+} // namespace dunedaq::daqdatafilelibs

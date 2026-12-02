@@ -6,7 +6,7 @@
  * received with this code.
  */
 
-#include "rawdatafilelibs/FileUtils.hpp"
+#include "daqdatafilelibs/FileUtils.hpp"
 
 #include <fcntl.h>
 #include <sys/statvfs.h>
@@ -20,7 +20,7 @@
 #include <string>
 #include <system_error>
 
-namespace dunedaq::rawdatafilelibs {
+namespace dunedaq::daqdatafilelibs {
 
 void
 rename_without_replacing(const std::string& from, const std::string& to)
@@ -105,4 +105,4 @@ add_timestamp_suffix(const std::string& file_name, const std::string& extension,
   return unique_name;
 }
 
-} // namespace dunedaq::rawdatafilelibs
+} // namespace dunedaq::daqdatafilelibs

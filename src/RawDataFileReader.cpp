@@ -6,8 +6,9 @@
  * received with this code.
  */
 
-#include "rawdatafilelibs/RawDataFileReader.hpp"
-#include "rawdatafilelibs/Issues.hpp"
+#include "daqdatafilelibs/RawDataFileReader.hpp"
+#include "daqdatafilelibs/SourceIDGeoIDMapUtils.hpp"
+#include "daqdatafilelibs/Issues.hpp"
 
 #include "ers/ers.hpp"
 
@@ -18,7 +19,7 @@
 #include <utility>
 #include <vector>
 
-namespace dunedaq::rawdatafilelibs {
+namespace dunedaq::daqdatafilelibs {
 
 RawDataFileReader::RawDataFileReader(std::unique_ptr<ReaderBackend> backend, const std::string& file_name)
   : m_backend(std::move(backend))
@@ -43,7 +44,7 @@ RawDataFileReader::RawDataFileReader(std::unique_ptr<ReaderBackend> backend, con
 
   // a stored map may break the one-SourceID-per-GeoID rule (e.g. from a faulty configuration);
   // the file is still read, with a warning
-  if (auto shared = m_geo_id_map.get_shared_geo_ids(); !shared.empty()) {
+  if (auto shared = get_shared_geo_ids(m_geo_id_map); !shared.empty()) {
     ers::warning(SharedGeoIDs(ERS_HERE, m_file_name, shared.size(), shared.begin()->to_string()));
   }
 }
@@ -103,7 +104,7 @@ RawDataFileReader::get_backend() const
   return *m_backend;
 }
 
-const daqdataformats::RecordIndex&
+const RecordIndex&
 RawDataFileReader::get_record_index(const RecordID& record_id) const
 {
   check_open();
@@ -246,4 +247,4 @@ RawDataFileReader::get_timeslice(const RecordID& record_id) const
   return timeslice;
 }
 
-} // namespace dunedaq::rawdatafilelibs
+} // namespace dunedaq::daqdatafilelibs

@@ -6,8 +6,8 @@
  * received with this code.
  */
 
-#ifndef RAWDATAFILELIBS_INCLUDE_RAWDATAFILELIBS_FILEUTILS_HPP_
-#define RAWDATAFILELIBS_INCLUDE_RAWDATAFILELIBS_FILEUTILS_HPP_
+#ifndef DAQDATAFILELIBS_INCLUDE_DAQDATAFILELIBS_FILEUTILS_HPP_
+#define DAQDATAFILELIBS_INCLUDE_DAQDATAFILELIBS_FILEUTILS_HPP_
 
 #include "daqdataformats/Types.hpp"
 
@@ -17,7 +17,7 @@
 #include <optional>
 #include <string>
 
-namespace dunedaq::rawdatafilelibs {
+namespace dunedaq::daqdatafilelibs {
 
 /// Renames a file without ever replacing an existing file at the new name, atomically (so a file
 /// that appears at the new name concurrently is not replaced either). Uses renameat2 with
@@ -66,6 +66,6 @@ make_timestamp_string(std::time_t time);
 std::string
 add_timestamp_suffix(const std::string& file_name, const std::string& extension, std::time_t time);
 
-} // namespace dunedaq::rawdatafilelibs
+} // namespace dunedaq::daqdatafilelibs
 
-#endif // RAWDATAFILELIBS_INCLUDE_RAWDATAFILELIBS_FILEUTILS_HPP_
+#endif // DAQDATAFILELIBS_INCLUDE_DAQDATAFILELIBS_FILEUTILS_HPP_

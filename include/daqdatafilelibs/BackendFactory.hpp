@@ -6,17 +6,17 @@
  * received with this code.
  */
 
-#ifndef RAWDATAFILELIBS_INCLUDE_RAWDATAFILELIBS_BACKENDFACTORY_HPP_
-#define RAWDATAFILELIBS_INCLUDE_RAWDATAFILELIBS_BACKENDFACTORY_HPP_
+#ifndef DAQDATAFILELIBS_INCLUDE_DAQDATAFILELIBS_BACKENDFACTORY_HPP_
+#define DAQDATAFILELIBS_INCLUDE_DAQDATAFILELIBS_BACKENDFACTORY_HPP_
 
-#include "rawdatafilelibs/Backend.hpp"
-#include "rawdatafilelibs/RawDataFileReader.hpp"
-#include "rawdatafilelibs/RawDataFileWriter.hpp"
+#include "daqdatafilelibs/Backend.hpp"
+#include "daqdatafilelibs/RawDataFileReader.hpp"
+#include "daqdatafilelibs/RawDataFileWriter.hpp"
 
 #include <memory>
 #include <string>
 
-namespace dunedaq::rawdatafilelibs {
+namespace dunedaq::daqdatafilelibs {
 
 /// The backend (plugin) name for a file: its extension, ignoring an in-progress suffix and the ".copied"
 /// suffix that the file transfer system adds, e.g. "run1.hdf5", "run1.hdf5.writing" and "run1.hdf5.copied"
@@ -44,6 +44,6 @@ create_raw_data_file(const std::string& file_name,
                      const std::string& backend_name = "",
                      const std::string& inprogress_suffix = RawDataFileWriter::s_default_inprogress_suffix);
 
-} // namespace dunedaq::rawdatafilelibs
+} // namespace dunedaq::daqdatafilelibs
 
-#endif // RAWDATAFILELIBS_INCLUDE_RAWDATAFILELIBS_BACKENDFACTORY_HPP_
+#endif // DAQDATAFILELIBS_INCLUDE_DAQDATAFILELIBS_BACKENDFACTORY_HPP_

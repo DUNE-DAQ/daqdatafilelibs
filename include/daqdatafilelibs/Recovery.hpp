@@ -6,17 +6,17 @@
  * received with this code.
  */
 
-#ifndef RAWDATAFILELIBS_INCLUDE_RAWDATAFILELIBS_RECOVERY_HPP_
-#define RAWDATAFILELIBS_INCLUDE_RAWDATAFILELIBS_RECOVERY_HPP_
+#ifndef DAQDATAFILELIBS_INCLUDE_DAQDATAFILELIBS_RECOVERY_HPP_
+#define DAQDATAFILELIBS_INCLUDE_DAQDATAFILELIBS_RECOVERY_HPP_
 
-#include "rawdatafilelibs/Backend.hpp"
-#include "rawdatafilelibs/FileMetadata.hpp"
-#include "rawdatafilelibs/RawDataFileWriter.hpp"
+#include "daqdatafilelibs/Backend.hpp"
+#include "daqdatafilelibs/FileMetadata.hpp"
+#include "daqdatafilelibs/RawDataFileWriter.hpp"
 
 #include <string>
 #include <vector>
 
-namespace dunedaq::rawdatafilelibs {
+namespace dunedaq::daqdatafilelibs {
 
 /**
  * @brief What recover_raw_data_file() found and did (or, without apply, would do)
@@ -58,6 +58,6 @@ recover_raw_data_file(const std::string& path,
 std::string
 to_string(const RecoveryReport& report);
 
-} // namespace dunedaq::rawdatafilelibs
+} // namespace dunedaq::daqdatafilelibs
 
-#endif // RAWDATAFILELIBS_INCLUDE_RAWDATAFILELIBS_RECOVERY_HPP_
+#endif // DAQDATAFILELIBS_INCLUDE_DAQDATAFILELIBS_RECOVERY_HPP_

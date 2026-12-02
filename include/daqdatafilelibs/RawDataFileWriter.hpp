@@ -6,14 +6,15 @@
  * received with this code.
  */
 
-#ifndef RAWDATAFILELIBS_INCLUDE_RAWDATAFILELIBS_RAWDATAFILEWRITER_HPP_
-#define RAWDATAFILELIBS_INCLUDE_RAWDATAFILELIBS_RAWDATAFILEWRITER_HPP_
+#ifndef DAQDATAFILELIBS_INCLUDE_DAQDATAFILELIBS_RAWDATAFILEWRITER_HPP_
+#define DAQDATAFILELIBS_INCLUDE_DAQDATAFILELIBS_RAWDATAFILEWRITER_HPP_
 
-#include "rawdatafilelibs/Backend.hpp"
-#include "rawdatafilelibs/FileMetadata.hpp"
+#include "daqdatafilelibs/Backend.hpp"
+#include "daqdatafilelibs/FileMetadata.hpp"
+#include "daqdatafilelibs/RecordIndex.hpp"
 
+#include "daqdataformats/Record.hpp"
 #include "daqdataformats/RecordID.hpp"
-#include "daqdataformats/RecordIndex.hpp"
 #include "daqdataformats/SourceIDGeoIDMap.hpp"
 #include "daqdataformats/TimeSlice.hpp"
 #include "daqdataformats/TriggerRecord.hpp"
@@ -22,7 +23,7 @@
 #include <string>
 #include <vector>
 
-namespace dunedaq::rawdatafilelibs {
+namespace dunedaq::daqdatafilelibs {
 
 /**
  * @brief RawDataFileWriter writes TriggerRecords or TimeSlices to a new file of any format,
@@ -81,7 +82,11 @@ public:
   ~RawDataFileWriter();
 
 private:
-  void write_record(const daqdataformats::RecordIndex& index,
+  // One implementation for both record types
+  template<daqdataformats::Record R>
+  void write_any(const R& record, RecordType record_type);
+
+  void write_record(const RecordIndex& index,
                     RecordType record_type,
                     const BlobView& header,
                     const std::vector<BlobView>& fragments);
@@ -93,6 +98,6 @@ private:
   bool m_open{ false };
 };
 
-} // namespace dunedaq::rawdatafilelibs
+} // namespace dunedaq::daqdatafilelibs
 
-#endif // RAWDATAFILELIBS_INCLUDE_RAWDATAFILELIBS_RAWDATAFILEWRITER_HPP_
+#endif // DAQDATAFILELIBS_INCLUDE_DAQDATAFILELIBS_RAWDATAFILEWRITER_HPP_

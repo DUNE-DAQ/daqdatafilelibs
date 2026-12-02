@@ -13,7 +13,7 @@
  * received with this code.
  */
 
-#include "rawdatafilelibs/Recovery.hpp"
+#include "daqdatafilelibs/Recovery.hpp"
 
 #include "ers/ers.hpp"
 
@@ -61,8 +61,8 @@ main(int argc, char** argv)
   }
 
   try {
-    auto report = dunedaq::rawdatafilelibs::recover_raw_data_file(path, apply, backend_name);
-    std::cout << dunedaq::rawdatafilelibs::to_string(report);
+    auto report = dunedaq::daqdatafilelibs::recover_raw_data_file(path, apply, backend_name);
+    std::cout << dunedaq::daqdatafilelibs::to_string(report);
   } catch (ers::Issue const& issue) {
     ers::error(issue);
     return 2;

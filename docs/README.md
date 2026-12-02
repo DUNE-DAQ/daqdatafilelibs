@@ -1,4 +1,4 @@
-# rawdatafilelibs
+# daqdatafilelibs
 
 Format-independent reading and writing of DUNE DAQ raw data files (files of TriggerRecords or TimeSlices).
 
@@ -7,10 +7,10 @@ The on-disk format is provided by a **backend** plugin. The HDF5 backend comes w
 ## Reading
 
 ```cpp
-#include "rawdatafilelibs/BackendFactory.hpp"
+#include "daqdatafilelibs/BackendFactory.hpp"
 using namespace dunedaq;
 
-auto reader = rawdatafilelibs::open_raw_data_file("/data/np04hd_raw_run012345_0000_df0.hdf5");
+auto reader = daqdatafilelibs::open_raw_data_file("/data/np04hd_raw_run012345_0000_df0.hdf5");
 auto const& metadata = reader->get_metadata(); // run number, file index, application name, ...
 
 for (auto const& record_id : reader->get_record_ids()) {
@@ -25,7 +25,7 @@ for (auto const& record_id : reader->get_record_ids()) {
 
 - `open_raw_data_file()` picks the backend from the file extension: `.hdf5` loads the `hdf5` backend plugin. An in-progress `.writing` suffix, and the `.copied` suffix that the file transfer system adds, are ignored when choosing, in any order (so `x.hdf5.copied` and `x.hdf5.writing.copied` are read as HDF5). For any other name, pass the backend name explicitly.
 - Each record's `daqdataformats::RecordIndex` (header SourceID, plus the fragment SourceIDs with their fragment types and subdetectors) is the source of truth for what the record contains. Fragments are found by SourceID, never by format-specific locations.
-- Errors are ERS issues from `rawdatafilelibs/Issues.hpp`:
+- Errors are ERS issues from `daqdatafilelibs/Issues.hpp`:
   - `RecordIDNotFound`: the record isn't in the file.
   - `SourceIDNotFound`: the SourceID isn't in the record.
   - `RecordPartUnreadable`: the SourceID is listed in the record but its data can't be read.
@@ -34,11 +34,11 @@ for (auto const& record_id : reader->get_record_ids()) {
 ## Writing
 
 ```cpp
-rawdatafilelibs::FileMetadata metadata;
+daqdatafilelibs::FileMetadata metadata;
 metadata.run_number = run_number;
-metadata.record_type = rawdatafilelibs::RecordType::kTriggerRecord;
+metadata.record_type = daqdatafilelibs::RecordType::kTriggerRecord;
 // ...
-auto writer = rawdatafilelibs::create_raw_data_file(file_name, metadata, source_id_geo_id_map);
+auto writer = daqdatafilelibs::create_raw_data_file(file_name, metadata, source_id_geo_id_map);
 writer->write(trigger_record);
 writer->close();
 ```
@@ -51,7 +51,7 @@ writer->close();
 
 ## Writing a backend
 
-Implement `ReaderBackend` and `WriterBackend` from `rawdatafilelibs/Backend.hpp`, then register them as a plugin named after the file extension:
+Implement `ReaderBackend` and `WriterBackend` from `daqdatafilelibs/Backend.hpp`, then register them as a plugin named after the file extension:
 
 ```cpp
 // plugins/myformat.cpp, built with: daq_add_plugin(myformat duneRawDataFileBackend LINK_LIBRARIES ...)
@@ -64,20 +64,20 @@ Override `WriterBackend::discard_record()` if the format can remove a partly wri
 
 ## Known limitations
 
-- The reader and writer constructors and `write()` turn only `std::exception`s from a backend into rawdatafilelibs issues; anything else a backend throws there passes through unchanged. (`close()` and the destructors catch everything.)
+- The reader and writer constructors and `write()` turn only `std::exception`s from a backend into daqdatafilelibs issues; anything else a backend throws there passes through unchanged. (`close()` and the destructors catch everything.)
 - The statistics stored at `close()` are taken before the backend writes its closing values, so for HDF5 `total_file_size` excludes the closing attributes. If the backend's `close()` fails, `get_stats()` afterwards returns the values from file creation (zeros).
 - If `recover_raw_data_file()` stores the closing values but the rename to the final name then fails, it throws `RecoveryFailed` and the report (which would say `applied`) is not returned. The file has its closing values but keeps its in-progress name; running the recovery again renames it.
 - Not thread-safe: use one reader or writer per thread.
 
 ## Utilities
 
-`rawdatafilelibs/FileUtils.hpp` contains:
+`daqdatafilelibs/FileUtils.hpp` contains:
 - `make_file_name()`: the standard DAQ output file name.
 - `add_timestamp_suffix()`: the unique timestamp suffix.
 - `get_free_space()`: free disk space for a path.
 
 ## Testing with the in-memory test double
 
-`rawdatafilelibs/InMemoryBackend.hpp` is a backend that keeps "files" in process memory. It is not a file format: nothing reaches disk, and the store is gone when the process ends. It exists so that code reading or writing raw data files can be unit-tested without disk or HDF5. It is keyed by path because what the generic layer does is file lifecycle (in-progress names, never replacing a file, recovery), and a double has to honour paths to exercise that.
+`daqdatafilelibs/InMemoryBackend.hpp` is a backend that keeps "files" in process memory. It is not a file format: nothing reaches disk, and the store is gone when the process ends. It exists so that code reading or writing raw data files can be unit-tested without disk or HDF5. It is keyed by path because what the generic layer does is file lifecycle (in-progress names, never replacing a file, recovery), and a double has to honour paths to exercise that.
 
 Use it directly (`InMemoryReaderBackend` / `InMemoryWriterBackend`, passed to the reader and writer constructors), or, in a work area, through the test plugin `rdfmem` with files named `*.rdfmem`. The plugin is built from `test/plugins/` and installed with the package's test libraries (`test/lib64`, which `dbt-workarea-env` adds to `CET_PLUGIN_PATH`), not with its plugins, so it is not offered as a format outside tests. `InMemoryStore::instance()` gives access to the stored files; clear it between tests.

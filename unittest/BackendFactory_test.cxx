@@ -6,9 +6,9 @@
  * received with this code.
  */
 
-#include "rawdatafilelibs/BackendFactory.hpp"
-#include "rawdatafilelibs/InMemoryBackend.hpp"
-#include "rawdatafilelibs/Issues.hpp"
+#include "daqdatafilelibs/BackendFactory.hpp"
+#include "daqdatafilelibs/InMemoryBackend.hpp"
+#include "daqdatafilelibs/Issues.hpp"
 
 #define BOOST_TEST_MODULE BackendFactory_test // NOLINT
 
@@ -17,7 +17,7 @@
 #include <string>
 #include <vector>
 
-using namespace dunedaq::rawdatafilelibs;
+using namespace dunedaq::daqdatafilelibs;
 using dunedaq::daqdataformats::ComponentRequest;
 using dunedaq::daqdataformats::RecordID;
 using dunedaq::daqdataformats::SourceID;
@@ -71,9 +71,9 @@ BOOST_AUTO_TEST_CASE(WriteAndReadThroughPlugin)
 
 BOOST_AUTO_TEST_CASE(UnknownBackend)
 {
-  BOOST_REQUIRE_THROW(open_raw_data_file("file.no_such_format"), dunedaq::rawdatafilelibs::BackendNotAvailable);
-  BOOST_REQUIRE_THROW(open_raw_data_file("/data/no_extension"), dunedaq::rawdatafilelibs::BackendNotAvailable);
-  BOOST_REQUIRE_THROW(make_writer_backend("no_such_format"), dunedaq::rawdatafilelibs::BackendNotAvailable);
+  BOOST_REQUIRE_THROW(open_raw_data_file("file.no_such_format"), dunedaq::daqdatafilelibs::BackendNotAvailable);
+  BOOST_REQUIRE_THROW(open_raw_data_file("/data/no_extension"), dunedaq::daqdatafilelibs::BackendNotAvailable);
+  BOOST_REQUIRE_THROW(make_writer_backend("no_such_format"), dunedaq::daqdatafilelibs::BackendNotAvailable);
 }
 
 BOOST_AUTO_TEST_SUITE_END()

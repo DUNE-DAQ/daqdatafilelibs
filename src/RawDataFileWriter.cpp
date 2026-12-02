@@ -6,9 +6,9 @@
  * received with this code.
  */
 
-#include "rawdatafilelibs/RawDataFileWriter.hpp"
-#include "rawdatafilelibs/FileUtils.hpp"
-#include "rawdatafilelibs/Issues.hpp"
+#include "daqdatafilelibs/RawDataFileWriter.hpp"
+#include "daqdatafilelibs/FileUtils.hpp"
+#include "daqdatafilelibs/Issues.hpp"
 
 #include "ers/ers.hpp"
 
@@ -18,7 +18,7 @@
 #include <utility>
 #include <vector>
 
-namespace dunedaq::rawdatafilelibs {
+namespace dunedaq::daqdatafilelibs {
 
 RawDataFileWriter::RawDataFileWriter(std::unique_ptr<WriterBackend> backend,
                                      const std::string& file_name,
@@ -95,38 +95,34 @@ RawDataFileWriter::get_stats() const
 void
 RawDataFileWriter::write(const daqdataformats::TriggerRecord& trigger_record)
 {
-  auto const& header = trigger_record.get_header_ref();
-  BlobView header_view{ header.get_element_id(), header.get_storage_location(), header.get_total_size_bytes() };
-
-  std::vector<BlobView> fragment_views;
-  fragment_views.reserve(trigger_record.get_fragments_ref().size());
-  for (auto const& fragment : trigger_record.get_fragments_ref()) {
-    fragment_views.push_back(
-      BlobView{ fragment->get_element_id(), fragment->get_storage_location(), fragment->get_size() });
-  }
-
-  write_record(
-    daqdataformats::RecordIndex::from(trigger_record), RecordType::kTriggerRecord, header_view, fragment_views);
+  write_any(trigger_record, RecordType::kTriggerRecord);
 }
 
 void
 RawDataFileWriter::write(const daqdataformats::TimeSlice& timeslice)
 {
-  const daqdataformats::TimeSliceHeader header = timeslice.get_header();
-  BlobView header_view{ header.element_id, &header, sizeof(daqdataformats::TimeSliceHeader) };
+  write_any(timeslice, RecordType::kTimeSlice);
+}
+
+template<daqdataformats::Record R>
+void
+RawDataFileWriter::write_any(const R& record, RecordType record_type)
+{
+  auto const& header = record.get_header_ref();
+  BlobView header_view{ record.get_header_source_id(), header.get_storage_location(), header.get_total_size_bytes() };
 
   std::vector<BlobView> fragment_views;
-  fragment_views.reserve(timeslice.get_fragments_ref().size());
-  for (auto const& fragment : timeslice.get_fragments_ref()) {
+  fragment_views.reserve(record.get_fragments_ref().size());
+  for (auto const& fragment : record.get_fragments_ref()) {
     fragment_views.push_back(
       BlobView{ fragment->get_element_id(), fragment->get_storage_location(), fragment->get_size() });
   }
 
-  write_record(daqdataformats::RecordIndex::from(timeslice), RecordType::kTimeSlice, header_view, fragment_views);
+  write_record(make_record_index(record), record_type, header_view, fragment_views);
 }
 
 void
-RawDataFileWriter::write_record(const daqdataformats::RecordIndex& index,
+RawDataFileWriter::write_record(const RecordIndex& index,
                                 RecordType record_type,
                                 const BlobView& header,
                                 const std::vector<BlobView>& fragments)
@@ -217,4 +213,4 @@ RawDataFileWriter::close()
   }
 }
 
-} // namespace dunedaq::rawdatafilelibs
+} // namespace dunedaq::daqdatafilelibs

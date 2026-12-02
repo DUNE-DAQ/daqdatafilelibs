@@ -6,7 +6,7 @@
  * received with this code.
  */
 
-#include "rawdatafilelibs/InMemoryBackend.hpp"
+#include "daqdatafilelibs/InMemoryBackend.hpp"
 
-DEFINE_DUNE_RAW_DATA_FILE_BACKEND(dunedaq::rawdatafilelibs::InMemoryReaderBackend,
-                                  dunedaq::rawdatafilelibs::InMemoryWriterBackend)
+DEFINE_DUNE_RAW_DATA_FILE_BACKEND(dunedaq::daqdatafilelibs::InMemoryReaderBackend,
+                                  dunedaq::daqdatafilelibs::InMemoryWriterBackend)
