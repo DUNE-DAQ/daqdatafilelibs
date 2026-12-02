@@ -7,8 +7,8 @@
  */
 
 #include "daqdatafilelibs/RawDataFileReader.hpp"
-#include "daqdatafilelibs/SourceIDGeoIDMapUtils.hpp"
 #include "daqdatafilelibs/Issues.hpp"
+#include "daqdatafilelibs/SourceIDGeoIDMapUtils.hpp"
 
 #include "ers/ers.hpp"
 

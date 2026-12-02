@@ -80,7 +80,7 @@ BOOST_AUTO_TEST_CASE(StoredMapWithASharedGeoIDIsStillRead)
   BOOST_REQUIRE((get_shared_geo_ids(the_map) == std::set<GeoID>{ tpc_0_a }));
   BOOST_REQUIRE((get_source_ids(the_map, tpc_0_a) == std::vector<SourceID>{ tpc_0, tpc_1 }));
   BOOST_REQUIRE(!the_map.get_source_id(tpc_0_a).has_value());
-  BOOST_REQUIRE(the_map.get_source_id(tpc_0_b) == tpc_0); // unaffected GeoIDs still have their SourceID
+  BOOST_REQUIRE(the_map.get_source_id(tpc_0_b) == tpc_0);   // unaffected GeoIDs still have their SourceID
   BOOST_REQUIRE(geo_id_map_to_encoded(the_map) == encoded); // and nothing stored is lost
 }
 
