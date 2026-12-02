@@ -6,10 +6,10 @@
  * received with this code.
  */
 
-#include "rawdatafilelibs/Recovery.hpp"
-#include "rawdatafilelibs/BackendFactory.hpp"
-#include "rawdatafilelibs/FileUtils.hpp"
-#include "rawdatafilelibs/Issues.hpp"
+#include "daqdatafilelibs/Recovery.hpp"
+#include "daqdatafilelibs/BackendFactory.hpp"
+#include "daqdatafilelibs/FileUtils.hpp"
+#include "daqdatafilelibs/Issues.hpp"
 
 #include <cstdint>
 #include <exception>
@@ -17,7 +17,7 @@
 #include <sstream>
 #include <string>
 
-namespace dunedaq::rawdatafilelibs {
+namespace dunedaq::daqdatafilelibs {
 
 namespace {
 std::string
@@ -129,4 +129,4 @@ to_string(const RecoveryReport& report)
   return oss.str();
 }
 
-} // namespace dunedaq::rawdatafilelibs
+} // namespace dunedaq::daqdatafilelibs

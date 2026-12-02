@@ -6,8 +6,8 @@
  * received with this code.
  */
 
-#include "rawdatafilelibs/Backend.hpp"
-#include "rawdatafilelibs/FileUtils.hpp"
+#include "daqdatafilelibs/Backend.hpp"
+#include "daqdatafilelibs/FileUtils.hpp"
 
 #include <cstdlib>
 #include <filesystem>
@@ -15,7 +15,7 @@
 #include <stdexcept>
 #include <string>
 
-namespace dunedaq::rawdatafilelibs {
+namespace dunedaq::daqdatafilelibs {
 
 Blob
 allocate_blob(size_t size)
@@ -59,4 +59,4 @@ WriterBackend::store_recovery_metadata(const std::string& path, const RecoverySc
   throw std::runtime_error("this file format's backend can't recover unfinished files (" + path + ")");
 }
 
-} // namespace dunedaq::rawdatafilelibs
+} // namespace dunedaq::daqdatafilelibs

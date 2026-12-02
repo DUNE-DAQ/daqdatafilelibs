@@ -14,10 +14,10 @@
  * received with this code.
  */
 
-#ifndef RAWDATAFILELIBS_INCLUDE_RAWDATAFILELIBS_INMEMORYBACKEND_HPP_
-#define RAWDATAFILELIBS_INCLUDE_RAWDATAFILELIBS_INMEMORYBACKEND_HPP_
+#ifndef DAQDATAFILELIBS_INCLUDE_DAQDATAFILELIBS_INMEMORYBACKEND_HPP_
+#define DAQDATAFILELIBS_INCLUDE_DAQDATAFILELIBS_INMEMORYBACKEND_HPP_
 
-#include "rawdatafilelibs/Backend.hpp"
+#include "daqdatafilelibs/Backend.hpp"
 
 #include <map>
 #include <memory>
@@ -27,13 +27,13 @@
 #include <utility>
 #include <vector>
 
-namespace dunedaq::rawdatafilelibs {
+namespace dunedaq::daqdatafilelibs {
 
 struct InMemoryFile
 {
   FileMetadata metadata;
   daqdataformats::SourceIDGeoIDMap geo_id_map;
-  std::map<daqdataformats::RecordID, daqdataformats::RecordIndex> indices;
+  std::map<daqdataformats::RecordID, RecordIndex> indices;
   std::map<std::pair<daqdataformats::RecordID, daqdataformats::SourceID>, std::vector<char>> blobs;
   bool closed{ false };
 };
@@ -75,7 +75,7 @@ public:
   FileMetadata read_metadata() override;
   daqdataformats::SourceIDGeoIDMap read_geo_id_map() override;
   std::set<daqdataformats::RecordID> read_record_ids() override;
-  daqdataformats::RecordIndex read_record_index(const daqdataformats::RecordID& record_id) override;
+  RecordIndex read_record_index(const daqdataformats::RecordID& record_id) override;
   Blob read_blob(const daqdataformats::RecordID& record_id, const daqdataformats::SourceID& source_id) override;
   void close() override;
 
@@ -97,7 +97,7 @@ public:
             const FileMetadata& metadata,
             const daqdataformats::SourceIDGeoIDMap& geo_id_map) override;
   bool record_exists(const daqdataformats::RecordID& record_id) override;
-  void write_record(const daqdataformats::RecordIndex& index,
+  void write_record(const RecordIndex& index,
                     const BlobView& header,
                     const std::vector<BlobView>& fragments) override;
   void discard_record(const daqdataformats::RecordID& record_id) override;
@@ -120,6 +120,6 @@ private:
   FileStats m_stats;
 };
 
-} // namespace dunedaq::rawdatafilelibs
+} // namespace dunedaq::daqdatafilelibs
 
-#endif // RAWDATAFILELIBS_INCLUDE_RAWDATAFILELIBS_INMEMORYBACKEND_HPP_
+#endif // DAQDATAFILELIBS_INCLUDE_DAQDATAFILELIBS_INMEMORYBACKEND_HPP_

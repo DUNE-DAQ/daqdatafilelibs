@@ -6,10 +6,10 @@
  * received with this code.
  */
 
-#include "rawdatafilelibs/BackendFactory.hpp"
-#include "rawdatafilelibs/InMemoryBackend.hpp"
-#include "rawdatafilelibs/Issues.hpp"
-#include "rawdatafilelibs/Recovery.hpp"
+#include "daqdatafilelibs/BackendFactory.hpp"
+#include "daqdatafilelibs/InMemoryBackend.hpp"
+#include "daqdatafilelibs/Issues.hpp"
+#include "daqdatafilelibs/Recovery.hpp"
 
 #include "daqdataformats/Fragment.hpp"
 #include "daqdataformats/TriggerRecord.hpp"
@@ -24,7 +24,7 @@
 #include <utility>
 #include <vector>
 
-using namespace dunedaq::rawdatafilelibs;
+using namespace dunedaq::daqdatafilelibs;
 using dunedaq::daqdataformats::ComponentRequest;
 using dunedaq::daqdataformats::Fragment;
 using dunedaq::daqdataformats::FragmentHeader;

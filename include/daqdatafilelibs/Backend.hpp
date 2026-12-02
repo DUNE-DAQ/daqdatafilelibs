@@ -15,13 +15,13 @@
  * received with this code.
  */
 
-#ifndef RAWDATAFILELIBS_INCLUDE_RAWDATAFILELIBS_BACKEND_HPP_
-#define RAWDATAFILELIBS_INCLUDE_RAWDATAFILELIBS_BACKEND_HPP_
+#ifndef DAQDATAFILELIBS_INCLUDE_DAQDATAFILELIBS_BACKEND_HPP_
+#define DAQDATAFILELIBS_INCLUDE_DAQDATAFILELIBS_BACKEND_HPP_
 
-#include "rawdatafilelibs/FileMetadata.hpp"
+#include "daqdatafilelibs/FileMetadata.hpp"
+#include "daqdatafilelibs/RecordIndex.hpp"
 
 #include "daqdataformats/RecordID.hpp"
-#include "daqdataformats/RecordIndex.hpp"
 #include "daqdataformats/SourceID.hpp"
 #include "daqdataformats/SourceIDGeoIDMap.hpp"
 
@@ -48,17 +48,17 @@
 // NOLINTNEXTLINE(build/define_used)
 #define DEFINE_DUNE_RAW_DATA_FILE_BACKEND(reader_klass, writer_klass)                                                  \
   EXTERN_C_FUNC_DECLARE_START                                                                                          \
-  std::unique_ptr<dunedaq::rawdatafilelibs::ReaderBackend> make_reader()                                               \
+  std::unique_ptr<dunedaq::daqdatafilelibs::ReaderBackend> make_reader()                                               \
   {                                                                                                                    \
     return std::make_unique<reader_klass>();                                                                           \
   }                                                                                                                    \
-  std::unique_ptr<dunedaq::rawdatafilelibs::WriterBackend> make_writer()                                               \
+  std::unique_ptr<dunedaq::daqdatafilelibs::WriterBackend> make_writer()                                               \
   {                                                                                                                    \
     return std::make_unique<writer_klass>();                                                                           \
   }                                                                                                                    \
   }
 
-namespace dunedaq::rawdatafilelibs {
+namespace dunedaq::daqdatafilelibs {
 
 /**
  * @brief Blobs returned by backends are allocated with std::malloc, so that a Fragment
@@ -107,7 +107,7 @@ public:
   virtual FileMetadata read_metadata() = 0;
   virtual daqdataformats::SourceIDGeoIDMap read_geo_id_map() = 0;
   virtual std::set<daqdataformats::RecordID> read_record_ids() = 0;
-  virtual daqdataformats::RecordIndex read_record_index(const daqdataformats::RecordID& record_id) = 0;
+  virtual RecordIndex read_record_index(const daqdataformats::RecordID& record_id) = 0;
 
   /// The stored bytes of the record header (when source_id is the header's SourceID) or of a fragment
   virtual Blob read_blob(const daqdataformats::RecordID& record_id, const daqdataformats::SourceID& source_id) = 0;
@@ -153,7 +153,7 @@ public:
   virtual bool record_exists(const daqdataformats::RecordID& record_id) = 0;
 
   /// Writes one complete record: its header bytes, its fragments' bytes, and its index
-  virtual void write_record(const daqdataformats::RecordIndex& index,
+  virtual void write_record(const RecordIndex& index,
                             const BlobView& header,
                             const std::vector<BlobView>& fragments) = 0;
 
@@ -197,6 +197,6 @@ public:
   virtual ~WriterBackend() = default;
 };
 
-} // namespace dunedaq::rawdatafilelibs
+} // namespace dunedaq::daqdatafilelibs
 
-#endif // RAWDATAFILELIBS_INCLUDE_RAWDATAFILELIBS_BACKEND_HPP_
+#endif // DAQDATAFILELIBS_INCLUDE_DAQDATAFILELIBS_BACKEND_HPP_

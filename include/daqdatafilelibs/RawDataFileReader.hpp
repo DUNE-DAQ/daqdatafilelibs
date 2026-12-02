@@ -6,15 +6,15 @@
  * received with this code.
  */
 
-#ifndef RAWDATAFILELIBS_INCLUDE_RAWDATAFILELIBS_RAWDATAFILEREADER_HPP_
-#define RAWDATAFILELIBS_INCLUDE_RAWDATAFILELIBS_RAWDATAFILEREADER_HPP_
+#ifndef DAQDATAFILELIBS_INCLUDE_DAQDATAFILELIBS_RAWDATAFILEREADER_HPP_
+#define DAQDATAFILELIBS_INCLUDE_DAQDATAFILELIBS_RAWDATAFILEREADER_HPP_
 
-#include "rawdatafilelibs/Backend.hpp"
-#include "rawdatafilelibs/FileMetadata.hpp"
+#include "daqdatafilelibs/Backend.hpp"
+#include "daqdatafilelibs/FileMetadata.hpp"
+#include "daqdatafilelibs/RecordIndex.hpp"
 
 #include "daqdataformats/Fragment.hpp"
 #include "daqdataformats/RecordID.hpp"
-#include "daqdataformats/RecordIndex.hpp"
 #include "daqdataformats/SourceIDGeoIDMap.hpp"
 #include "daqdataformats/TimeSlice.hpp"
 #include "daqdataformats/TriggerRecord.hpp"
@@ -26,7 +26,7 @@
 #include <string>
 #include <vector>
 
-namespace dunedaq::rawdatafilelibs {
+namespace dunedaq::daqdatafilelibs {
 
 /**
  * @brief RawDataFileReader reads TriggerRecords or TimeSlices, and their parts, from a file of
@@ -43,7 +43,6 @@ class RawDataFileReader
 public:
   using RecordID = daqdataformats::RecordID;
   using SourceID = daqdataformats::SourceID;
-  using SourceIDSelector = daqdataformats::SourceIDSelector;
 
   /// Opens file_name with the given backend; throws FileOpenFailed
   RawDataFileReader(std::unique_ptr<ReaderBackend> backend, const std::string& file_name);
@@ -57,7 +56,7 @@ public:
   bool contains(const RecordID& record_id) const { return m_record_ids.count(record_id) != 0; }
 
   /// Throws RecordIDNotFound
-  const daqdataformats::RecordIndex& get_record_index(const RecordID& record_id) const;
+  const RecordIndex& get_record_index(const RecordID& record_id) const;
 
   std::set<SourceID> get_fragment_source_ids(const RecordID& record_id, const SourceIDSelector& selector = {}) const;
 
@@ -100,9 +99,9 @@ private:
   FileMetadata m_metadata;
   daqdataformats::SourceIDGeoIDMap m_geo_id_map;
   std::set<RecordID> m_record_ids;
-  mutable std::map<RecordID, daqdataformats::RecordIndex> m_record_index_cache;
+  mutable std::map<RecordID, RecordIndex> m_record_index_cache;
 };
 
-} // namespace dunedaq::rawdatafilelibs
+} // namespace dunedaq::daqdatafilelibs
 
-#endif // RAWDATAFILELIBS_INCLUDE_RAWDATAFILELIBS_RAWDATAFILEREADER_HPP_
+#endif // DAQDATAFILELIBS_INCLUDE_DAQDATAFILELIBS_RAWDATAFILEREADER_HPP_

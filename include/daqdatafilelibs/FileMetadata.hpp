@@ -6,8 +6,8 @@
  * received with this code.
  */
 
-#ifndef RAWDATAFILELIBS_INCLUDE_RAWDATAFILELIBS_FILEMETADATA_HPP_
-#define RAWDATAFILELIBS_INCLUDE_RAWDATAFILELIBS_FILEMETADATA_HPP_
+#ifndef DAQDATAFILELIBS_INCLUDE_DAQDATAFILELIBS_FILEMETADATA_HPP_
+#define DAQDATAFILELIBS_INCLUDE_DAQDATAFILELIBS_FILEMETADATA_HPP_
 
 #include "daqdataformats/Types.hpp"
 
@@ -15,7 +15,7 @@
 #include <cstdint>
 #include <string>
 
-namespace dunedaq::rawdatafilelibs {
+namespace dunedaq::daqdatafilelibs {
 
 enum class RecordType
 {
@@ -68,6 +68,6 @@ struct FileMetadata
   bool operator==(const FileMetadata&) const = default;
 };
 
-} // namespace dunedaq::rawdatafilelibs
+} // namespace dunedaq::daqdatafilelibs
 
-#endif // RAWDATAFILELIBS_INCLUDE_RAWDATAFILELIBS_FILEMETADATA_HPP_
+#endif // DAQDATAFILELIBS_INCLUDE_DAQDATAFILELIBS_FILEMETADATA_HPP_

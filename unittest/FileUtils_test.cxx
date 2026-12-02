@@ -6,7 +6,7 @@
  * received with this code.
  */
 
-#include "rawdatafilelibs/FileUtils.hpp"
+#include "daqdatafilelibs/FileUtils.hpp"
 
 #define BOOST_TEST_MODULE FileUtils_test // NOLINT
 
@@ -21,7 +21,7 @@
 #include <string>
 #include <system_error>
 
-using namespace dunedaq::rawdatafilelibs;
+using namespace dunedaq::daqdatafilelibs;
 
 namespace {
 std::string

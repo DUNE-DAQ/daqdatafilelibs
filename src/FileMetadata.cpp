@@ -6,11 +6,11 @@
  * received with this code.
  */
 
-#include "rawdatafilelibs/FileMetadata.hpp"
+#include "daqdatafilelibs/FileMetadata.hpp"
 
 #include <string>
 
-namespace dunedaq::rawdatafilelibs {
+namespace dunedaq::daqdatafilelibs {
 
 std::string
 record_type_to_string(RecordType record_type)
@@ -37,4 +37,4 @@ string_to_record_type(const std::string& name)
   return RecordType::kUnknown;
 }
 
-} // namespace dunedaq::rawdatafilelibs
+} // namespace dunedaq::daqdatafilelibs

@@ -6,10 +6,11 @@
  * received with this code.
  */
 
-#include "rawdatafilelibs/InMemoryBackend.hpp"
-#include "rawdatafilelibs/Issues.hpp"
-#include "rawdatafilelibs/RawDataFileReader.hpp"
-#include "rawdatafilelibs/RawDataFileWriter.hpp"
+#include "daqdatafilelibs/InMemoryBackend.hpp"
+#include "daqdatafilelibs/Issues.hpp"
+#include "daqdatafilelibs/RawDataFileReader.hpp"
+#include "daqdatafilelibs/RawDataFileWriter.hpp"
+#include "daqdatafilelibs/SourceIDGeoIDMapUtils.hpp"
 
 #define BOOST_TEST_MODULE RawDataFile_test // NOLINT
 
@@ -28,7 +29,7 @@
 #include <utility>
 #include <vector>
 
-using namespace dunedaq::rawdatafilelibs;
+using namespace dunedaq::daqdatafilelibs;
 using dunedaq::daqdataformats::ComponentRequest;
 using dunedaq::daqdataformats::Fragment;
 using dunedaq::daqdataformats::FragmentHeader;
@@ -36,7 +37,6 @@ using dunedaq::daqdataformats::FragmentType;
 using dunedaq::daqdataformats::RecordID;
 using dunedaq::daqdataformats::SourceID;
 using dunedaq::daqdataformats::SourceIDGeoIDMap;
-using dunedaq::daqdataformats::SourceIDSelector;
 using dunedaq::daqdataformats::TimeSlice;
 using dunedaq::daqdataformats::TriggerRecord;
 using dunedaq::daqdataformats::TriggerRecordHeader;
@@ -188,7 +188,7 @@ public:
   {
   }
 
-  void write_record(const dunedaq::daqdataformats::RecordIndex& index,
+  void write_record(const dunedaq::daqdatafilelibs::RecordIndex& index,
                     const BlobView& header,
                     const std::vector<BlobView>& fragments) override
   {
@@ -303,13 +303,13 @@ BOOST_AUTO_TEST_CASE(StoredMapWithSharedGeoIDIsRead)
   writer->close();
 
   auto file = InMemoryStore::instance().find("shared_geo.rdfmem");
-  auto encoded = file->geo_id_map.to_encoded();
+  auto encoded = geo_id_map_to_encoded(file->geo_id_map);
   const GeoID shared = GeoID::decode(encoded.at(tpc_0).front());
   encoded[tpc_1].push_back(shared.encode());
-  file->geo_id_map = SourceIDGeoIDMap::from_encoded(encoded);
+  file->geo_id_map = geo_id_map_from_encoded(encoded);
 
   auto reader = make_reader("shared_geo.rdfmem");
-  BOOST_REQUIRE((reader->get_geo_id_map().get_shared_geo_ids() == std::set<GeoID>{ shared }));
+  BOOST_REQUIRE((get_shared_geo_ids(reader->get_geo_id_map()) == std::set<GeoID>{ shared }));
   BOOST_REQUIRE(!reader->get_geo_id_map().get_source_id(shared).has_value());
   BOOST_REQUIRE_EQUAL(reader->get_trigger_record(RecordID{ 1 }).get_fragments_ref().size(), 3);
   reader->close();
@@ -322,19 +322,19 @@ BOOST_AUTO_TEST_CASE(LookupErrors)
   writer->close();
 
   auto reader = make_reader("errors.rdfmem");
-  BOOST_REQUIRE_THROW(reader->get_record_index(RecordID{ 99 }), dunedaq::rawdatafilelibs::RecordIDNotFound);
-  BOOST_REQUIRE_THROW(reader->get_fragment(RecordID{ 1 }, tpc_1), dunedaq::rawdatafilelibs::SourceIDNotFound);
-  BOOST_REQUIRE_THROW(reader->get_timeslice(RecordID{ 1 }), dunedaq::rawdatafilelibs::RecordTypeMismatch);
+  BOOST_REQUIRE_THROW(reader->get_record_index(RecordID{ 99 }), dunedaq::daqdatafilelibs::RecordIDNotFound);
+  BOOST_REQUIRE_THROW(reader->get_fragment(RecordID{ 1 }, tpc_1), dunedaq::daqdatafilelibs::SourceIDNotFound);
+  BOOST_REQUIRE_THROW(reader->get_timeslice(RecordID{ 1 }), dunedaq::daqdatafilelibs::RecordTypeMismatch);
 
   // a SourceID listed in the index whose data is missing
   auto file = InMemoryStore::instance().find("errors.rdfmem");
   file->blobs.erase(std::make_pair(RecordID{ 1 }, pds_0));
-  BOOST_REQUIRE_THROW(reader->get_fragment(RecordID{ 1 }, pds_0), dunedaq::rawdatafilelibs::RecordPartUnreadable);
+  BOOST_REQUIRE_THROW(reader->get_fragment(RecordID{ 1 }, pds_0), dunedaq::daqdatafilelibs::RecordPartUnreadable);
 
-  BOOST_REQUIRE_THROW(make_reader("does_not_exist.rdfmem"), dunedaq::rawdatafilelibs::FileOpenFailed);
+  BOOST_REQUIRE_THROW(make_reader("does_not_exist.rdfmem"), dunedaq::daqdatafilelibs::FileOpenFailed);
 
   reader->close();
-  BOOST_REQUIRE_THROW(reader->get_fragment(RecordID{ 1 }, tpc_0), dunedaq::rawdatafilelibs::FileClosed);
+  BOOST_REQUIRE_THROW(reader->get_fragment(RecordID{ 1 }, tpc_0), dunedaq::daqdatafilelibs::FileClosed);
   BOOST_REQUIRE_NO_THROW(reader->close());
 }
 
@@ -343,17 +343,17 @@ BOOST_AUTO_TEST_CASE(WriteErrors)
   auto writer = make_writer("write_errors.rdfmem");
   writer->write(make_trigger_record(1));
   BOOST_REQUIRE(writer->contains(RecordID{ 1 }));
-  BOOST_REQUIRE_THROW(writer->write(make_trigger_record(1)), dunedaq::rawdatafilelibs::RecordAlreadyExists);
-  BOOST_REQUIRE_THROW(writer->write(TimeSlice(5, 42)), dunedaq::rawdatafilelibs::RecordTypeMismatch);
+  BOOST_REQUIRE_THROW(writer->write(make_trigger_record(1)), dunedaq::daqdatafilelibs::RecordAlreadyExists);
+  BOOST_REQUIRE_THROW(writer->write(TimeSlice(5, 42)), dunedaq::daqdatafilelibs::RecordTypeMismatch);
   writer->close();
-  BOOST_REQUIRE_THROW(writer->write(make_trigger_record(2)), dunedaq::rawdatafilelibs::FileClosed);
+  BOOST_REQUIRE_THROW(writer->write(make_trigger_record(2)), dunedaq::daqdatafilelibs::FileClosed);
 
-  BOOST_REQUIRE_THROW(writer->get_backend(), dunedaq::rawdatafilelibs::FileClosed);
+  BOOST_REQUIRE_THROW(writer->get_backend(), dunedaq::daqdatafilelibs::FileClosed);
 
   FileMetadata no_type = make_metadata(RecordType::kUnknown);
   BOOST_REQUIRE_THROW(
     RawDataFileWriter(std::make_unique<InMemoryWriterBackend>(), "no_type.rdfmem", no_type, SourceIDGeoIDMap()),
-    dunedaq::rawdatafilelibs::FileOpenFailed);
+    dunedaq::daqdatafilelibs::FileOpenFailed);
 }
 
 BOOST_AUTO_TEST_CASE(DuplicateSourceIDsAreRejected)
@@ -363,13 +363,13 @@ BOOST_AUTO_TEST_CASE(DuplicateSourceIDsAreRejected)
   // two fragments with the same SourceID
   TriggerRecord record = make_trigger_record(1);
   record.add_fragment(make_fragment(tpc_0, FragmentType::kWIBEth, Subdetector::kHD_TPC, 'd'));
-  BOOST_REQUIRE_THROW(writer->write(record), dunedaq::rawdatafilelibs::DuplicateSourceID);
+  BOOST_REQUIRE_THROW(writer->write(record), dunedaq::daqdatafilelibs::DuplicateSourceID);
   BOOST_REQUIRE(!writer->contains(RecordID{ 1 }));
 
   // a fragment with the header's SourceID
   TriggerRecord record2 = make_trigger_record(2);
   record2.add_fragment(make_fragment(trb, FragmentType::kWIBEth, Subdetector::kHD_TPC, 'e'));
-  BOOST_REQUIRE_THROW(writer->write(record2), dunedaq::rawdatafilelibs::DuplicateSourceID);
+  BOOST_REQUIRE_THROW(writer->write(record2), dunedaq::daqdatafilelibs::DuplicateSourceID);
   BOOST_REQUIRE(!writer->contains(RecordID{ 2 }));
 
   BOOST_REQUIRE_EQUAL(writer->get_stats().recorded_size, 0);
@@ -383,7 +383,7 @@ BOOST_AUTO_TEST_CASE(FailedWriteIsRemoved)
                                                     "failed_write_removed.rdfmem",
                                                     make_metadata(RecordType::kTriggerRecord),
                                                     make_geo_id_map());
-  BOOST_REQUIRE_THROW(writer->write(make_trigger_record(1)), dunedaq::rawdatafilelibs::FileWriteFailed);
+  BOOST_REQUIRE_THROW(writer->write(make_trigger_record(1)), dunedaq::daqdatafilelibs::FileWriteFailed);
   BOOST_REQUIRE(!writer->contains(RecordID{ 1 }));
   BOOST_REQUIRE_EQUAL(writer->get_stats().recorded_size, 0);
 
@@ -404,7 +404,7 @@ BOOST_AUTO_TEST_CASE(FailedWriteWithoutDiscardSupport)
   try {
     writer->write(make_trigger_record(1));
     BOOST_FAIL("write() should have thrown");
-  } catch (dunedaq::rawdatafilelibs::FileWriteFailed const& issue) {
+  } catch (dunedaq::daqdatafilelibs::FileWriteFailed const& issue) {
     BOOST_REQUIRE(std::string(issue.what()).find("may remain partly stored") != std::string::npos);
   }
   BOOST_REQUIRE(writer->contains(RecordID{ 1 }));
@@ -432,17 +432,17 @@ BOOST_AUTO_TEST_CASE(ExistingFilesAreNeverReused)
   // a stale in-progress file, e.g. left by a crash
   auto stale = store.create("stale.rdfmem.writing");
   stale->metadata.application_name = "crashed writer";
-  BOOST_REQUIRE_THROW(make_writer("stale.rdfmem"), dunedaq::rawdatafilelibs::FileOpenFailed);
+  BOOST_REQUIRE_THROW(make_writer("stale.rdfmem"), dunedaq::daqdatafilelibs::FileOpenFailed);
   BOOST_REQUIRE_EQUAL(store.find("stale.rdfmem.writing")->metadata.application_name, "crashed writer");
 
   // an existing complete file
   make_writer("done.rdfmem")->close();
-  BOOST_REQUIRE_THROW(make_writer("done.rdfmem"), dunedaq::rawdatafilelibs::FileOpenFailed);
+  BOOST_REQUIRE_THROW(make_writer("done.rdfmem"), dunedaq::daqdatafilelibs::FileOpenFailed);
 
   // the final name appears while the file is being written: close fails and keeps the in-progress name
   auto writer = make_writer("race.rdfmem");
   store.create("race.rdfmem");
-  BOOST_REQUIRE_THROW(writer->close(), dunedaq::rawdatafilelibs::FileCloseFailed);
+  BOOST_REQUIRE_THROW(writer->close(), dunedaq::daqdatafilelibs::FileCloseFailed);
   BOOST_REQUIRE(store.exists("race.rdfmem.writing"));
   BOOST_REQUIRE_NO_THROW(writer->close()); // not retried
 }
@@ -458,7 +458,7 @@ BOOST_AUTO_TEST_CASE(CloseFailuresKeepTheInProgressName)
     auto writer = make_failing_writer("failing.rdfmem", fail_close, fail_rename);
     writer->write(make_trigger_record(1));
 
-    BOOST_REQUIRE_THROW(writer->close(), dunedaq::rawdatafilelibs::FileCloseFailed);
+    BOOST_REQUIRE_THROW(writer->close(), dunedaq::daqdatafilelibs::FileCloseFailed);
     BOOST_REQUIRE(!writer->is_open());
     BOOST_REQUIRE_EQUAL(writer->get_current_file_name(), "failing.rdfmem.writing");
     BOOST_REQUIRE(store.exists("failing.rdfmem.writing"));
@@ -481,7 +481,7 @@ BOOST_AUTO_TEST_CASE(NonStandardCloseExceptionsAreContained)
                                                     make_metadata(RecordType::kTriggerRecord),
                                                     make_geo_id_map());
   writer->write(make_trigger_record(1));
-  BOOST_REQUIRE_THROW(writer->close(), dunedaq::rawdatafilelibs::FileCloseFailed);
+  BOOST_REQUIRE_THROW(writer->close(), dunedaq::daqdatafilelibs::FileCloseFailed);
   BOOST_REQUIRE(InMemoryStore::instance().exists("nonstandard.rdfmem.writing"));
 
   auto unclosed_writer = std::make_unique<RawDataFileWriter>(std::make_unique<NonStandardThrowingWriterBackend>(),
@@ -492,7 +492,7 @@ BOOST_AUTO_TEST_CASE(NonStandardCloseExceptionsAreContained)
 
   auto reader = std::make_unique<RawDataFileReader>(std::make_unique<NonStandardThrowingReaderBackend>(),
                                                     "nonstandard.rdfmem.writing");
-  BOOST_REQUIRE_THROW(reader->close(), dunedaq::rawdatafilelibs::FileCloseFailed);
+  BOOST_REQUIRE_THROW(reader->close(), dunedaq::daqdatafilelibs::FileCloseFailed);
   auto unclosed_reader = std::make_unique<RawDataFileReader>(std::make_unique<NonStandardThrowingReaderBackend>(),
                                                              "nonstandard.rdfmem.writing");
   BOOST_REQUIRE_NO_THROW(unclosed_reader.reset());
@@ -517,23 +517,23 @@ BOOST_AUTO_TEST_CASE(MalformedStoredDataIsRejected)
 
   // shorter than a fragment header
   tpc_0_blob.resize(sizeof(dunedaq::daqdataformats::FragmentHeader) - 1);
-  BOOST_REQUIRE_THROW(reader->get_fragment(record_id, tpc_0), dunedaq::rawdatafilelibs::RecordPartUnreadable);
+  BOOST_REQUIRE_THROW(reader->get_fragment(record_id, tpc_0), dunedaq::daqdatafilelibs::RecordPartUnreadable);
 
   // the fragment claims more data than is stored
   tpc_1_blob.resize(tpc_1_blob.size() - 1);
-  BOOST_REQUIRE_THROW(reader->get_fragment(record_id, tpc_1), dunedaq::rawdatafilelibs::RecordPartUnreadable);
+  BOOST_REQUIRE_THROW(reader->get_fragment(record_id, tpc_1), dunedaq::daqdatafilelibs::RecordPartUnreadable);
 
   // the fragment claims to be smaller than its own header
   reinterpret_cast<dunedaq::daqdataformats::FragmentHeader*>(pds_0_blob.data())->size = 1; // NOLINT
-  BOOST_REQUIRE_THROW(reader->get_fragment(record_id, pds_0), dunedaq::rawdatafilelibs::RecordPartUnreadable);
+  BOOST_REQUIRE_THROW(reader->get_fragment(record_id, pds_0), dunedaq::daqdatafilelibs::RecordPartUnreadable);
 
   // the record header claims more component requests than are stored
   reinterpret_cast<dunedaq::daqdataformats::TriggerRecordHeaderData*>(header_blob.data()) // NOLINT
     ->num_requested_components = 1000;
-  BOOST_REQUIRE_THROW(reader->get_trigger_record_header(record_id), dunedaq::rawdatafilelibs::RecordPartUnreadable);
+  BOOST_REQUIRE_THROW(reader->get_trigger_record_header(record_id), dunedaq::daqdatafilelibs::RecordPartUnreadable);
   header_blob.resize(sizeof(dunedaq::daqdataformats::TriggerRecordHeaderData) - 1);
-  BOOST_REQUIRE_THROW(reader->get_trigger_record_header(record_id), dunedaq::rawdatafilelibs::RecordPartUnreadable);
-  BOOST_REQUIRE_THROW(reader->get_trigger_record(record_id), dunedaq::rawdatafilelibs::RecordPartUnreadable);
+  BOOST_REQUIRE_THROW(reader->get_trigger_record_header(record_id), dunedaq::daqdatafilelibs::RecordPartUnreadable);
+  BOOST_REQUIRE_THROW(reader->get_trigger_record(record_id), dunedaq::daqdatafilelibs::RecordPartUnreadable);
 
   reader->close();
 }
@@ -567,7 +567,7 @@ BOOST_AUTO_TEST_CASE(WriteReadTimeSlices)
   timeslice.set_element_id(trb);
   timeslice.add_fragment(make_fragment(tpc_0, FragmentType::kTriggerPrimitive, Subdetector::kDAQ, 't'));
   writer->write(timeslice);
-  BOOST_REQUIRE_THROW(writer->write(make_trigger_record(1)), dunedaq::rawdatafilelibs::RecordTypeMismatch);
+  BOOST_REQUIRE_THROW(writer->write(make_trigger_record(1)), dunedaq::daqdatafilelibs::RecordTypeMismatch);
   writer->close();
 
   auto reader = make_reader("ts.rdfmem");

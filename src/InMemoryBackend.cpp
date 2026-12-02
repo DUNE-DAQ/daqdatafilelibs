@@ -6,8 +6,8 @@
  * received with this code.
  */
 
-#include "rawdatafilelibs/InMemoryBackend.hpp"
-#include "rawdatafilelibs/Issues.hpp"
+#include "daqdatafilelibs/InMemoryBackend.hpp"
+#include "daqdatafilelibs/Issues.hpp"
 
 #include <cstring>
 #include <memory>
@@ -18,7 +18,7 @@
 #include <utility>
 #include <vector>
 
-namespace dunedaq::rawdatafilelibs {
+namespace dunedaq::daqdatafilelibs {
 
 InMemoryStore&
 InMemoryStore::instance()
@@ -114,7 +114,7 @@ InMemoryReaderBackend::read_record_ids()
   return record_ids;
 }
 
-daqdataformats::RecordIndex
+RecordIndex
 InMemoryReaderBackend::read_record_index(const daqdataformats::RecordID& record_id)
 {
   auto iter = m_file->indices.find(record_id);
@@ -159,7 +159,7 @@ InMemoryWriterBackend::record_exists(const daqdataformats::RecordID& record_id)
 }
 
 void
-InMemoryWriterBackend::write_record(const daqdataformats::RecordIndex& index,
+InMemoryWriterBackend::write_record(const RecordIndex& index,
                                     const BlobView& header,
                                     const std::vector<BlobView>& fragments)
 {
@@ -281,4 +281,4 @@ InMemoryWriterBackend::store_recovery_metadata(const std::string& path,
   file->closed = true;
 }
 
-} // namespace dunedaq::rawdatafilelibs
+} // namespace dunedaq::daqdatafilelibs
