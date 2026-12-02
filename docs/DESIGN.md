@@ -1198,8 +1198,7 @@ DEFINE_DUNE_RAW_DATA_FILE_BACKEND(dunedaq::hdf5libs::HDF5ReaderBackend, dunedaq:
 ```
 
 and in `hdf5libs:CMakeLists.txt`: `daq_add_plugin(hdf5 duneRawDataFileBackend LINK_LIBRARIES hdf5libs)`.
-The on-disk layout is unchanged: file layout version 7 (`HDF5FileLayout::s_current_version`), with
-the same attribute names, types and order as `HDF5RawDataFile` wrote.
+The on-disk layout is the one `HDF5RawDataFile` writes: file layout version 8 (`HDF5FileLayout::s_file_layout_version`, since hdf5libs#149, which stores each fragment's `FragmentHeader` as the `fragment_header` attribute of the dataset holding its payload), with the same attribute names, types and order. `read_blob` reassembles a version 8 fragment; `read_dataset` returns only what is stored.
 
 ### 11.1 Writer
 
