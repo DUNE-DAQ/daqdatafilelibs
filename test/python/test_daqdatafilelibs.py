@@ -151,3 +151,30 @@ def test_selector_and_record_id_helpers():
     assert daqdatafilelibs.make_selector().subsystem is None
     assert daqdatafilelibs.as_record_id(5) == daqdataformats.RecordID(5, 0)
     assert daqdatafilelibs.as_record_id((5, 2)) == daqdataformats.RecordID(5, 2)
+
+
+def test_record_index_and_geo_id_map_queries():
+    tpc = daqdataformats.SourceID(daqdataformats.SourceID.Subsystem.kDetectorReadout, 1)
+    pds = daqdataformats.SourceID(daqdataformats.SourceID.Subsystem.kDetectorReadout, 2)
+    header = daqdataformats.SourceID(daqdataformats.SourceID.Subsystem.kTRBuilder, 0)
+    index = daqdatafilelibs.RecordIndex(daqdataformats.RecordID(5, 1), header)
+    index.add_fragment(tpc, daqdatafilelibs.FragmentInfo(daqdataformats.FragmentType.kWIBEth,
+                                                         detdataformats.DetID.Subdetector.kHD_TPC))
+    assert index.get_fragment_source_ids() == {tpc}
+    assert index.get_fragment_source_ids(
+        daqdatafilelibs.SourceIDSelector(fragment_type=daqdataformats.FragmentType.kDAPHNE)) == set()
+    assert index.get_header_source_id() == header and not index.contains_fragment(pds)
+
+    timeslice_index = daqdatafilelibs.RecordIndex.from_record(daqdataformats.TimeSlice(7, 77))
+    assert timeslice_index.get_record_id() == daqdataformats.RecordID(7)
+
+    tpc_geo = detdataformats.GeoID(detdataformats.DetID.Subdetector.kHD_TPC, 1, 0, 0)
+    pds_geo = detdataformats.GeoID(detdataformats.DetID.Subdetector.kHD_PDS, 1, 0, 0)
+    geo_id_map = daqdataformats.SourceIDGeoIDMap()
+    geo_id_map.add(pds, pds_geo)
+    geo_id_map.add(tpc, tpc_geo)
+    assert daqdatafilelibs.get_source_ids(geo_id_map, tpc_geo) == [tpc]
+    assert daqdatafilelibs.get_all_geo_ids(geo_id_map) == {tpc_geo, pds_geo}
+    restricted = daqdatafilelibs.restricted_to(geo_id_map, index)
+    assert list(restricted) == [daqdataformats.SourceIDGeoIDMapEntry(tpc, tpc_geo)]
+    assert daqdatafilelibs.geo_id_map_from_encoded(daqdatafilelibs.geo_id_map_to_encoded(geo_id_map)) == geo_id_map
