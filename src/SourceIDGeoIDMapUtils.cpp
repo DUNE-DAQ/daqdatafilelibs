@@ -34,7 +34,7 @@ matching_geo_ids(const SourceIDGeoIDMap& geo_id_map, Predicate&& keep)
   }
   return geo_ids;
 }
-} // namespace
+} // namespace ""
 
 SourceIDGeoIDMap
 geo_id_map_from_encoded(const encoded_geo_id_map_t& encoded_map)
