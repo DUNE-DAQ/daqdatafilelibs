@@ -8,7 +8,7 @@
 
 #include "registrators.hpp"
 
-#include "rawdatafilelibs/FileMetadata.hpp"
+#include "daqdatafilelibs/FileMetadata.hpp"
 
 #include <pybind11/operators.h>
 #include <pybind11/pybind11.h>
@@ -18,7 +18,7 @@
 
 namespace py = pybind11;
 
-namespace dunedaq::rawdatafilelibs::python {
+namespace dunedaq::daqdatafilelibs::python {
 
 void
 register_file_metadata(py::module& m)
@@ -38,7 +38,7 @@ register_file_metadata(py::module& m)
     .def_readwrite("total_file_size", &FileStats::total_file_size)
     .def(py::self == py::self)
     .def("__repr__", [](const FileStats& stats) {
-      return "<rawdatafilelibs::FileStats recorded_size=" + std::to_string(stats.recorded_size) +
+      return "<daqdatafilelibs::FileStats recorded_size=" + std::to_string(stats.recorded_size) +
              " uncompressed_raw_data_size=" + std::to_string(stats.uncompressed_raw_data_size) +
              " total_file_size=" + std::to_string(stats.total_file_size) + ">";
     });
@@ -60,10 +60,10 @@ register_file_metadata(py::module& m)
     .def_readwrite("stats", &FileMetadata::stats)
     .def(py::self == py::self)
     .def("__repr__", [](const FileMetadata& metadata) {
-      return "<rawdatafilelibs::FileMetadata run_number=" + std::to_string(metadata.run_number) +
+      return "<daqdatafilelibs::FileMetadata run_number=" + std::to_string(metadata.run_number) +
              " file_index=" + std::to_string(metadata.file_index) +
              " record_type=" + record_type_to_string(metadata.record_type) + ">";
     });
 }
 
-} // namespace dunedaq::rawdatafilelibs::python
+} // namespace dunedaq::daqdatafilelibs::python

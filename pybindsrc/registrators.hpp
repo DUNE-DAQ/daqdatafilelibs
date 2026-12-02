@@ -6,12 +6,12 @@
  * received with this code.
  */
 
-#ifndef RAWDATAFILELIBS_PYBINDSRC_REGISTRATORS_HPP_
-#define RAWDATAFILELIBS_PYBINDSRC_REGISTRATORS_HPP_
+#ifndef DAQDATAFILELIBS_PYBINDSRC_REGISTRATORS_HPP_
+#define DAQDATAFILELIBS_PYBINDSRC_REGISTRATORS_HPP_
 
 #include <pybind11/pybind11.h>
 
-namespace dunedaq::rawdatafilelibs::python {
+namespace dunedaq::daqdatafilelibs::python {
 
 void
 register_file_metadata(pybind11::module& m);
@@ -21,7 +21,9 @@ void
 register_file_utils(pybind11::module& m);
 void
 register_recovery(pybind11::module& m);
+void
+register_record_index(pybind11::module& m);
 
-} // namespace dunedaq::rawdatafilelibs::python
+} // namespace dunedaq::daqdatafilelibs::python
 
-#endif // RAWDATAFILELIBS_PYBINDSRC_REGISTRATORS_HPP_
+#endif // DAQDATAFILELIBS_PYBINDSRC_REGISTRATORS_HPP_

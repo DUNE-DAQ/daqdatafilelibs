@@ -8,7 +8,7 @@
 
 #include "registrators.hpp"
 
-#include "rawdatafilelibs/Recovery.hpp"
+#include "daqdatafilelibs/Recovery.hpp"
 
 #include <pybind11/pybind11.h>
 #include <pybind11/stl.h>
@@ -17,7 +17,7 @@
 
 namespace py = pybind11;
 
-namespace dunedaq::rawdatafilelibs::python {
+namespace dunedaq::daqdatafilelibs::python {
 
 void
 register_recovery(py::module& m)
@@ -51,4 +51,4 @@ register_recovery(py::module& m)
         "Recover a file left unfinished (e.g. by a crash); without apply, only report what would be done");
 }
 
-} // namespace dunedaq::rawdatafilelibs::python
+} // namespace dunedaq::daqdatafilelibs::python

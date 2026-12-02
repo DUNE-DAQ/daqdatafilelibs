@@ -1,4 +1,4 @@
-# rawdatafilelibs: design and reference
+# daqdatafilelibs: design and reference
 
 Format-independent reading and writing of DUNE DAQ raw data files (files of TriggerRecords or
 TimeSlices), with the on-disk format supplied by a backend plugin.
@@ -7,14 +7,14 @@ This document describes the code as it is, for developers who review or use the 
 
 | Repository | Branch | Commit | What is covered |
 |---|---|---|---|
-| rawdatafilelibs | `wketchum/rdf-06-python` | `eba8f5d` | everything (rdf-04 core, at `0a0bf65`, plus rdf-06 Python) |
+| daqdatafilelibs | `wketchum/rdf-06-python` | `eba8f5d` | everything (rdf-04 core, at `0a0bf65`, plus rdf-06 Python) |
 | hdf5libs | `wketchum/rdf-09-hdf5libs-deprecated` | `0115492` | the HDF5 backend, as the worked example of a backend (rdf-05 at `879965f`) |
 | dfmodules | `wketchum/rdf-07b-geoid-map` | `a3ff1b9` | `FileDataStore`, briefly |
-| daqdataformats | `wketchum/rdf-03-record-index` | `b78ddbd` | `RecordID`, `RecordIndex`, `SourceIDSelector`, `SourceIDGeoIDMap`, as far as rawdatafilelibs uses them |
+| daqdataformats | `wketchum/rdf-03-record-index` | `b78ddbd` | `RecordID`, `RecordIndex`, `SourceIDSelector`, `SourceIDGeoIDMap`, as far as daqdatafilelibs uses them |
 | detdataformats | `wketchum/rdf-02-geoid` | `2578423` | `GeoID` |
 
-Paths without a repository name are relative to the rawdatafilelibs repository, for example
-`include/rawdatafilelibs/RawDataFileReader.hpp`. Paths in other repositories are written as
+Paths without a repository name are relative to the daqdatafilelibs repository, for example
+`include/daqdatafilelibs/RawDataFileReader.hpp`. Paths in other repositories are written as
 `hdf5libs:src/HDF5Backend.cpp`.
 
 The overview of the refactor as a whole, the design of the dfmodules FileDataStore, and the PR
@@ -49,7 +49,7 @@ depend on them.
 Before the refactor, `hdf5libs::HDF5RawDataFile` did three jobs at once: it held the record model
 (which SourceIDs, fragment types, subdetectors and GeoIDs a record contains), did generic file
 handling (metadata, record assembly, the in-progress name, errors), and did HDF5 storage (groups,
-datasets, attributes). rawdatafilelibs takes over the generic file handling and does it once for
+datasets, attributes). daqdatafilelibs takes over the generic file handling and does it once for
 every format. A format provides only a small storage interface, a `ReaderBackend` and a
 `WriterBackend`.
 
@@ -74,7 +74,7 @@ every format. A format provides only a small storage interface, a `ReaderBackend
 flowchart TB
     det["detdataformats<br/>GeoID, DetID"]
     daq["daqdataformats<br/>RecordID, RecordIndex, SourceIDSelector,<br/>SourceIDGeoIDMap, Fragment, TriggerRecord, TimeSlice"]
-    rdf["rawdatafilelibs<br/>RawDataFileReader / RawDataFileWriter<br/>ReaderBackend / WriterBackend, plugin factory<br/>FileMetadata, FileUtils, recovery, in-memory test double"]
+    rdf["daqdatafilelibs<br/>RawDataFileReader / RawDataFileWriter<br/>ReaderBackend / WriterBackend, plugin factory<br/>FileMetadata, FileUtils, recovery, in-memory test double"]
     h5["hdf5libs<br/>HDF5ReaderBackend / HDF5WriterBackend (plugin hdf5)<br/>HDF5RawDataFile (deprecated facade)"]
     dfm["dfmodules<br/>FileDataStore, HDF5DataStore"]
     trg["trigger, trgtools"]
@@ -94,7 +94,7 @@ user). Dashed arrows show the backend plugin being loaded at run time. Code that
 generic API, such as trigger or the Python tools, needs hdf5libs only at run time, for the plugin. dfmodules' `HDF5DataStore` includes `hdf5libs/HDF5Backend.hpp` directly,
 because it constructs the backend itself (§12).
 
-rawdatafilelibs links cetlib, cetlib_except, ers, daqdataformats and detdataformats
+daqdatafilelibs links cetlib, cetlib_except, ers, daqdataformats and detdataformats
 (`CMakeLists.txt`). It must come after daqdataformats and before hdf5libs in the build order.
 
 ---
@@ -110,7 +110,7 @@ record from its index:
 - a SourceID that is in the index but whose bytes can't be read gives `RecordPartUnreadable`;
 - selections (`SourceIDSelector`) and per-record GeoIDs are worked out from the index.
 
-See `include/rawdatafilelibs/RawDataFileReader.hpp` (class comment) and
+See `include/daqdatafilelibs/RawDataFileReader.hpp` (class comment) and
 `src/RawDataFileReader.cpp`.
 
 **2. No dataset paths in the generic API.** A fragment is addressed by (RecordID, SourceID), and
@@ -136,7 +136,7 @@ every format (`src/RawDataFileWriter.cpp`):
 **4. Backends are cetlib plugins, chosen by file extension.** A backend is a shared library of
 cetlib plugin type `duneRawDataFileBackend`. It exports `make_reader()` and `make_writer()`, both
 declared by `DEFINE_DUNE_RAW_DATA_FILE_BACKEND(reader_klass, writer_klass)`
-(`include/rawdatafilelibs/Backend.hpp`). The plugin's name is the file extension that it handles.
+(`include/daqdatafilelibs/Backend.hpp`). The plugin's name is the file extension that it handles.
 `backend_name_from_path()` (`src/BackendFactory.cpp`) applies these rules:
 1. Take the file name only, without the directory.
 2. Remove trailing known suffixes, in any order and as long as one matches: the in-progress
@@ -174,20 +174,20 @@ log failures, with `ers::error`, and never throw. A close is attempted once and 
 
 | File | Contents |
 |---|---|
-| `include/rawdatafilelibs/Backend.hpp`, `src/Backend.cpp` | `ReaderBackend`, `WriterBackend`, `RecoveryScan`, `Blob`, `BlobView`, `FreeDeleter`, `allocate_blob()`, `DEFINE_DUNE_RAW_DATA_FILE_BACKEND`; defaults for `discard_record`, `path_exists`, `rename_path` and the recovery hooks |
-| `include/rawdatafilelibs/BackendFactory.hpp`, `src/BackendFactory.cpp` | `backend_name_from_path()`, `make_reader_backend()`, `make_writer_backend()`, `open_raw_data_file()`, `create_raw_data_file()` |
-| `include/rawdatafilelibs/RawDataFileReader.hpp`, `src/RawDataFileReader.cpp` | `RawDataFileReader` |
-| `include/rawdatafilelibs/RawDataFileWriter.hpp`, `src/RawDataFileWriter.cpp` | `RawDataFileWriter` |
-| `include/rawdatafilelibs/FileMetadata.hpp`, `src/FileMetadata.cpp` | `RecordType`, `FileStats`, `FileMetadata`, `record_type_to_string()`, `string_to_record_type()` |
-| `include/rawdatafilelibs/FileUtils.hpp`, `src/FileUtils.cpp` | `rename_without_replacing()`, `get_free_space()`, `current_time_ms()`, `FilenameParams`, `make_file_name()`, `make_timestamp_string()`, `add_timestamp_suffix()` |
-| `include/rawdatafilelibs/Recovery.hpp`, `src/Recovery.cpp` | `RecoveryReport`, `recover_raw_data_file()`, `to_string(RecoveryReport)` |
-| `include/rawdatafilelibs/InMemoryBackend.hpp`, `src/InMemoryBackend.cpp` | `InMemoryFile`, `InMemoryStore`, `InMemoryReaderBackend`, `InMemoryWriterBackend` |
-| `include/rawdatafilelibs/Issues.hpp` | the ERS issues (§8) |
+| `include/daqdatafilelibs/Backend.hpp`, `src/Backend.cpp` | `ReaderBackend`, `WriterBackend`, `RecoveryScan`, `Blob`, `BlobView`, `FreeDeleter`, `allocate_blob()`, `DEFINE_DUNE_RAW_DATA_FILE_BACKEND`; defaults for `discard_record`, `path_exists`, `rename_path` and the recovery hooks |
+| `include/daqdatafilelibs/BackendFactory.hpp`, `src/BackendFactory.cpp` | `backend_name_from_path()`, `make_reader_backend()`, `make_writer_backend()`, `open_raw_data_file()`, `create_raw_data_file()` |
+| `include/daqdatafilelibs/RawDataFileReader.hpp`, `src/RawDataFileReader.cpp` | `RawDataFileReader` |
+| `include/daqdatafilelibs/RawDataFileWriter.hpp`, `src/RawDataFileWriter.cpp` | `RawDataFileWriter` |
+| `include/daqdatafilelibs/FileMetadata.hpp`, `src/FileMetadata.cpp` | `RecordType`, `FileStats`, `FileMetadata`, `record_type_to_string()`, `string_to_record_type()` |
+| `include/daqdatafilelibs/FileUtils.hpp`, `src/FileUtils.cpp` | `rename_without_replacing()`, `get_free_space()`, `current_time_ms()`, `FilenameParams`, `make_file_name()`, `make_timestamp_string()`, `add_timestamp_suffix()` |
+| `include/daqdatafilelibs/Recovery.hpp`, `src/Recovery.cpp` | `RecoveryReport`, `recover_raw_data_file()`, `to_string(RecoveryReport)` |
+| `include/daqdatafilelibs/InMemoryBackend.hpp`, `src/InMemoryBackend.cpp` | `InMemoryFile`, `InMemoryStore`, `InMemoryReaderBackend`, `InMemoryWriterBackend` |
+| `include/daqdatafilelibs/Issues.hpp` | the ERS issues (§8) |
 | `test/plugins/rdfmem.cpp` | the in-memory test double as the test plugin `rdfmem` (installed under `test/lib64`, not with the package's plugins) |
 | `apps/rawdatafile_recover.cxx` | the `rawdatafile_recover` application |
-| `pybindsrc/*.cpp` | the C++-mirror Python module `_daq_rawdatafilelibs_py` |
-| `python/rawdatafilelibs/__init__.py`, `rawdatafile.py` | the Python package and the Pythonic layer |
-| `unittest/*.cxx`, `test/python/test_rawdatafilelibs.py` | tests (§14) |
+| `pybindsrc/*.cpp` | the C++-mirror Python module `_daq_daqdatafilelibs_py` |
+| `python/daqdatafilelibs/__init__.py`, `rawdatafile.py` | the Python package and the Pythonic layer |
+| `unittest/*.cxx`, `test/python/test_daqdatafilelibs.py` | tests (§14) |
 | `docs/README.md` | the short user README, including its "Known limitations" list |
 | `docs/DESIGN.md` | this document |
 
@@ -199,7 +199,7 @@ bindings, and four unit-test modules.
 
 ## 4. Class diagrams
 
-All classes are in `dunedaq::rawdatafilelibs` unless shown otherwise. Namespaces are left out of
+All classes are in `dunedaq::daqdatafilelibs` unless shown otherwise. Namespaces are left out of
 the diagrams for readability. In the backend diagrams, pure virtual members are shown in italics
 (marked `*` in the Mermaid source), and the other virtuals have a default implementation in
 `src/Backend.cpp`. Static members are underlined. `s_default_inprogress_suffix` is `".writing"`.
@@ -665,7 +665,7 @@ classDiagram
     SourceIDGeoIDMap *-- "0..*" GeoID : per SourceID
 ```
 
-How rawdatafilelibs uses them (`daqdataformats:include/daqdataformats/RecordIndex.hpp`,
+How daqdatafilelibs uses them (`daqdataformats:include/daqdataformats/RecordIndex.hpp`,
 `SourceIDGeoIDMap.hpp`, `RecordID.hpp`, `detdataformats:include/detdataformats/GeoID.hpp`):
 - **`RecordID`** is (number, sequence). `number` is `uint64_t`, and holds a trigger number or a
   timeslice number. It is ordered with `<=>`, and is the key everywhere: the reader's
@@ -921,7 +921,7 @@ supports `discard_record`, and may remain partly stored if it doesn't.
 ## 7. Recovery of unfinished files
 
 `recover_raw_data_file(path, apply, backend_name = "", inprogress_suffix = ".writing")`
-(`include/rawdatafilelibs/Recovery.hpp`, `src/Recovery.cpp`) finishes a file that a crashed or
+(`include/daqdatafilelibs/Recovery.hpp`, `src/Recovery.cpp`) finishes a file that a crashed or
 failed writer left behind. It works for any format whose `WriterBackend` implements the two
 recovery hooks. The app `rawdatafile_recover [--apply] [--backend <name>] <file>` is a thin wrapper
 around it (`apps/rawdatafile_recover.cxx`). It prints `to_string(report)` and exits with 0 on
@@ -995,8 +995,8 @@ Rules, as implemented:
 
 ## 8. Error model
 
-All issues are declared in `include/rawdatafilelibs/Issues.hpp`, in namespace
-`dunedaq::rawdatafilelibs`. They are ordinary `ers::Issue`s (hence `std::exception`s). Where the
+All issues are declared in `include/daqdatafilelibs/Issues.hpp`, in namespace
+`dunedaq::daqdatafilelibs`. They are ordinary `ers::Issue`s (hence `std::exception`s). Where the
 generic layer wraps a backend exception, the backend's exception is chained as the cause. In
 Python they arrive as `RuntimeError` (the tests match on `RuntimeError`).
 
@@ -1044,7 +1044,7 @@ Python they arrive as `RuntimeError` (the tests match on `RuntimeError`).
 
 ## 9. File utilities
 
-`include/rawdatafilelibs/FileUtils.hpp`, `src/FileUtils.cpp`:
+`include/daqdatafilelibs/FileUtils.hpp`, `src/FileUtils.cpp`:
 
 | Function | Behaviour |
 |---|---|
@@ -1063,13 +1063,13 @@ These are the format-independent pieces of the old dfmodules `FileDataStoreImpl`
 
 ## 10. Python API
 
-The Python package `rawdatafilelibs` (`python/rawdatafilelibs/__init__.py`) has two layers. It
+The Python package `daqdatafilelibs` (`python/daqdatafilelibs/__init__.py`) has two layers. It
 imports `detdataformats` and `daqdataformats` first, because their types appear in the bindings.
 
 ### 10.1 The C++-mirror bindings
 
-Module `_daq_rawdatafilelibs_py` (`pybindsrc/`). Everything in it is re-exported by
-`rawdatafilelibs` with the C++ names and arguments:
+Module `_daq_daqdatafilelibs_py` (`pybindsrc/`). Everything in it is re-exported by
+`daqdatafilelibs` with the C++ names and arguments:
 
 | Area | Bound names (file) |
 |---|---|
@@ -1085,7 +1085,7 @@ Binding choices:
   `get_record_index`, whose C++ reference points into the cache that `close()` clears.
 - **Backend extras.** `get_backend()` uses `reference_internal`, so the backend keeps its reader or
   writer alive. Because the base classes are bound, pybind11 returns the most derived type
-  registered. With `import hdf5libs` (whose `__init__` imports rawdatafilelibs first), an HDF5
+  registered. With `import hdf5libs` (whose `__init__` imports daqdatafilelibs first), an HDF5
   file's backend is an `hdf5libs.HDF5ReaderBackend`.
 - **Context managers.** `RawDataFileReader` and `RawDataFileWriter` implement `__enter__` and
   `__exit__`. With no exception in the block, `__exit__` closes the file and a close failure is
@@ -1097,11 +1097,11 @@ Binding choices:
 
 ### 10.2 The Pythonic layer
 
-`python/rawdatafilelibs/rawdatafile.py` provides:
+`python/daqdatafilelibs/rawdatafile.py` provides:
 
 | Name | What it is |
 |---|---|
-| `open(path, backend="")` | Returns a `RawDataFile`. Not exported by `from rawdatafilelibs import *`, so that it doesn't shadow the builtin `open` (test `test_star_import_does_not_shadow_open`) |
+| `open(path, backend="")` | Returns a `RawDataFile`. Not exported by `from daqdatafilelibs import *`, so that it doesn't shadow the builtin `open` (test `test_star_import_does_not_shadow_open`) |
 | `create(path, record_type, geo_id_map=None, backend="", inprogress_suffix=None, **metadata)` | Returns the C++-mirror `RawDataFileWriter`, which is a context manager. `record_type` is `"TriggerRecord"`, `"TimeSlice"` or a `RecordType`. Keywords set other `FileMetadata` fields. Unknown fields, and `stats`, `closing_timestamp_ms` and `layout_version`, give `TypeError`. Also not exported by `*` |
 | `RawDataFile` | A file open for reading. Wraps a `RawDataFileReader` (attribute `reader`). Properties: `path`, `metadata`, `record_type` (a string), `geo_id_map`, `backend`, `record_ids` (sorted list). `len()`, `in`, iteration in record order, `records()`, and `f[rid]`, where `rid` is a `RecordID`, an `int` (sequence 0) or a `(number, sequence)` pair. A missing record gives `KeyError`. It is a context manager with the same add-note rule as above |
 | `Record` | One record, read lazily. On construction it holds only its index (`reader.get_record_index`). Attributes and properties: `id`, `index`, `number`, `sequence`, `header_source_id`, `header` (TimeSliceHeader for `"TimeSlice"` files, else TriggerRecordHeader). Methods: `source_ids(...)`, `geo_ids(...)` (both sorted), `fragment(source_id)`, `fragments(...)` (a generator in SourceID order), `assemble()` (the whole TriggerRecord or TimeSlice). `iter()` gives the fragments, and `len()` the number of fragments |
@@ -1111,9 +1111,9 @@ Binding choices:
 Example, from the module docstring and `hdf5libs:test/python/test_python_api.py`:
 
 ```python
-import rawdatafilelibs
+import daqdatafilelibs
 
-with rawdatafilelibs.open("run001234_0000_dataflow0.hdf5") as f:
+with daqdatafilelibs.open("run001234_0000_dataflow0.hdf5") as f:
     print(f.metadata.run_number, f.record_type, len(f))
     for record in f:                                   # records in order
         print(record.id, record.header.get_trigger_timestamp())
@@ -1122,24 +1122,24 @@ with rawdatafilelibs.open("run001234_0000_dataflow0.hdf5") as f:
     record = f[(17, 0)]                                # or f[17], or f[RecordID(17, 0)]
 
 # copy a filtered set of records to a new file (test_copy_records_to_new_files)
-with rawdatafilelibs.open(path) as source:
-    with rawdatafilelibs.create("copy.hdf5", "TriggerRecord", geo_id_map=source.geo_id_map,
+with daqdatafilelibs.open(path) as source:
+    with daqdatafilelibs.create("copy.hdf5", "TriggerRecord", geo_id_map=source.geo_id_map,
                                 run_number=source.metadata.run_number) as writer:
         for record in source:
             if record.number % 2 == 1:
                 writer.write(record.assemble())
 ```
 
-The C++-mirror layer, from `test/python/test_rawdatafilelibs.py`:
+The C++-mirror layer, from `test/python/test_daqdatafilelibs.py`:
 
 ```python
-reader = rawdatafilelibs.open_raw_data_file("empty.rdfmem")
+reader = daqdatafilelibs.open_raw_data_file("empty.rdfmem")
 assert reader.get_metadata().run_number == 77
 assert reader.get_record_ids() == set()
 reader.close()
 
-report = rawdatafilelibs.recover_raw_data_file(str(unfinished))              # dry run
-report = rawdatafilelibs.recover_raw_data_file(str(unfinished), apply=True)
+report = daqdatafilelibs.recover_raw_data_file(str(unfinished))              # dry run
+report = daqdatafilelibs.recover_raw_data_file(str(unfinished), apply=True)
 print(report)                                                                 # to_string(report)
 ```
 
@@ -1154,10 +1154,10 @@ dataset-path functions are not provided. They are HDF5-only, and are available o
 | Status | Methods |
 |---|---|
 | **Supported** | `get_file_name`, `get_record_type`, `is_trigger_record_type`, `is_timeslice_type`, `get_recorded_size`, `get_all_record_ids` (sorted list of pairs), `get_record_header_source_id`, `get_fragment_source_ids` (set, no header), `get_source_ids_for_fragment_type`, `get_source_ids_for_subdetector`, `get_geo_ids` (set of encoded GeoIDs), `get_geo_ids_for_subdetector`, `get_frag(record, source_id)`, `get_trh`, `get_tsh`, `get_trigger_record`, `get_timeslice` |
-| **Deprecated** (`DeprecationWarning`: "rawdatafilelibs RawDataFile.X is deprecated; use Y") | `get_all_trigger_record_ids`, `get_all_timeslice_ids` (use `get_all_record_ids()` or `record_ids`. Both raise `TypeError` for a file of the other type), `get_source_ids` (includes the header's SourceID; use `get_fragment_source_ids()`), `get_source_ids_for_fragtype_and_subdetector` (use `record.source_ids(fragment_type=..., subdetector=...)`), `get_frag(record, geo_id)` with an `int` encoded GeoID (use the GeoID map. For a GeoID under several SourceIDs it takes the first, as `HDF5RawDataFile` did) |
+| **Deprecated** (`DeprecationWarning`: "daqdatafilelibs RawDataFile.X is deprecated; use Y") | `get_all_trigger_record_ids`, `get_all_timeslice_ids` (use `get_all_record_ids()` or `record_ids`. Both raise `TypeError` for a file of the other type), `get_source_ids` (includes the header's SourceID; use `get_fragment_source_ids()`), `get_source_ids_for_fragtype_and_subdetector` (use `record.source_ids(fragment_type=..., subdetector=...)`), `get_frag(record, geo_id)` with an `int` encoded GeoID (use the GeoID map. For a GeoID under several SourceIDs it takes the first, as `HDF5RawDataFile` did) |
 
 `hdf5libs.HDF5RawDataFile` itself warns that it is deprecated, and points to
-`rawdatafilelibs.open()` (`hdf5libs:python/hdf5libs/__init__.py`).
+`daqdatafilelibs.open()` (`hdf5libs:python/hdf5libs/__init__.py`).
 
 ---
 
@@ -1226,10 +1226,10 @@ listed in its header comment.
 
 The DataStore side is covered in depth in the FileDataStore design document (in the Drive folder
 named at the top). In short,
-for rawdatafilelibs (`dfmodules:include/dfmodules/FileDataStore.hpp`,
+for daqdatafilelibs (`dfmodules:include/dfmodules/FileDataStore.hpp`,
 `dfmodules:src/FileDataStore.cpp`, `dfmodules:plugins/HDF5DataStore.hpp`):
 - `FileDataStore` is a non-template `DataStore` base that owns one
-  `std::unique_ptr<rawdatafilelibs::RawDataFileWriter>`. It uses `make_file_name()`,
+  `std::unique_ptr<daqdatafilelibs::RawDataFileWriter>`. It uses `make_file_name()`,
   `add_timestamp_suffix()` and `get_free_space()` from FileUtils, and builds the `FileMetadata` for
   each file.
 - A format's DataStore implements two functions:
@@ -1324,9 +1324,9 @@ and HDF5 backends do.
    `daq_add_plugin(<ext> duneRawDataFileBackend LINK_LIBRARIES <yourlib>)` in CMake. The
    backend classes need a default constructor, since the macro calls `std::make_unique<klass>()`.
    Options can be default arguments, as in `HDF5WriterBackend(HDF5WriterOptions options = {})`.
-5. **Python (optional):** in your module, `py::module_::import("rawdatafilelibs._daq_rawdatafilelibs_py")`
-   first, then bind your classes as `py::class_<MyReaderBackend, rawdatafilelibs::ReaderBackend>`
-   with any extras. Your package's `__init__.py` should `import rawdatafilelibs` first (as
+5. **Python (optional):** in your module, `py::module_::import("daqdatafilelibs._daq_daqdatafilelibs_py")`
+   first, then bind your classes as `py::class_<MyReaderBackend, daqdatafilelibs::ReaderBackend>`
+   with any extras. Your package's `__init__.py` should `import daqdatafilelibs` first (as
    `hdf5libs` does).
 6. **DataStore (if DAQ applications should write the format):** derive from
    `dfmodules::FileDataStore`, implement `get_file_name_extension()` and
@@ -1341,19 +1341,19 @@ and HDF5 backends do.
 
 ```cpp
 // include/myformat/MyFormatBackend.hpp
-#include "rawdatafilelibs/Backend.hpp"
+#include "daqdatafilelibs/Backend.hpp"
 
 namespace dunedaq::myformat {
 
-class MyReaderBackend : public rawdatafilelibs::ReaderBackend
+class MyReaderBackend : public daqdatafilelibs::ReaderBackend
 {
 public:
   void open(const std::string& path) override;                 // throw on failure
-  rawdatafilelibs::FileMetadata read_metadata() override;
+  daqdatafilelibs::FileMetadata read_metadata() override;
   daqdataformats::SourceIDGeoIDMap read_geo_id_map() override;
   std::set<daqdataformats::RecordID> read_record_ids() override;
   daqdataformats::RecordIndex read_record_index(const daqdataformats::RecordID& record_id) override;
-  rawdatafilelibs::Blob read_blob(const daqdataformats::RecordID& record_id,
+  daqdatafilelibs::Blob read_blob(const daqdataformats::RecordID& record_id,
                                     const daqdataformats::SourceID& source_id) override;
   void close() override;                                       // release even when throwing
 
@@ -1361,24 +1361,24 @@ private:
   std::unique_ptr<MyFileHandle> m_file;
 };
 
-class MyWriterBackend : public rawdatafilelibs::WriterBackend
+class MyWriterBackend : public daqdatafilelibs::WriterBackend
 {
 public:
   void open(const std::string& path,                           // exclusive create
-            const rawdatafilelibs::FileMetadata& metadata,
+            const daqdatafilelibs::FileMetadata& metadata,
             const daqdataformats::SourceIDGeoIDMap& geo_id_map) override;
   bool record_exists(const daqdataformats::RecordID& record_id) override;
   void write_record(const daqdataformats::RecordIndex& index,
-                    const rawdatafilelibs::BlobView& header,
-                    const std::vector<rawdatafilelibs::BlobView>& fragments) override;
-  rawdatafilelibs::FileStats get_stats() const override { return m_stats; }
-  void close(const rawdatafilelibs::FileMetadata& final_metadata) override;
+                    const daqdatafilelibs::BlobView& header,
+                    const std::vector<daqdatafilelibs::BlobView>& fragments) override;
+  daqdatafilelibs::FileStats get_stats() const override { return m_stats; }
+  void close(const daqdatafilelibs::FileMetadata& final_metadata) override;
   // optional: scan_for_recovery(), store_recovery_metadata()
   // only for non-filesystem storage: path_exists(), rename_path()
 
 private:
   std::unique_ptr<MyFileHandle> m_file;
-  rawdatafilelibs::FileStats m_stats;
+  daqdatafilelibs::FileStats m_stats;
 };
 
 } // namespace dunedaq::myformat
@@ -1386,11 +1386,11 @@ private:
 
 ```cpp
 // src/MyFormatBackend.cpp (selected members)
-rawdatafilelibs::Blob
+daqdatafilelibs::Blob
 MyReaderBackend::read_blob(const daqdataformats::RecordID& record_id, const daqdataformats::SourceID& source_id)
 {
   auto bytes = m_file->find(record_id, source_id);             // throw if absent
-  auto buffer = rawdatafilelibs::allocate_blob(bytes.size());
+  auto buffer = daqdatafilelibs::allocate_blob(bytes.size());
   std::memcpy(buffer.data.get(), bytes.data(), bytes.size());  // or read straight into buffer.data
   return buffer;
 }
@@ -1406,8 +1406,8 @@ MyReaderBackend::close()
 
 void
 MyWriterBackend::write_record(const daqdataformats::RecordIndex& index,
-                              const rawdatafilelibs::BlobView& header,
-                              const std::vector<rawdatafilelibs::BlobView>& fragments)
+                              const daqdatafilelibs::BlobView& header,
+                              const std::vector<daqdatafilelibs::BlobView>& fragments)
 {
   auto const& record_id = index.get_record_id();
   m_file->store(record_id, header.source_id, header.data, header.size);
@@ -1419,7 +1419,7 @@ MyWriterBackend::write_record(const daqdataformats::RecordIndex& index,
 }
 
 void
-MyWriterBackend::close(const rawdatafilelibs::FileMetadata& final_metadata)
+MyWriterBackend::close(const daqdatafilelibs::FileMetadata& final_metadata)
 {
   if (m_file == nullptr) {
     return;
@@ -1444,7 +1444,7 @@ lines, including recovery.
 
 ## 14. Testing
 
-### 14.1 rawdatafilelibs C++ unit tests (`unittest/`, 29 cases)
+### 14.1 daqdatafilelibs C++ unit tests (`unittest/`, 29 cases)
 
 | Module | Cases | What they check |
 |---|---|---|
@@ -1468,10 +1468,10 @@ lines, including recovery.
 | `Recovery_test.cxx` (6, in-memory backend) | `DryRunChangesNothing`, `ApplyStoresTheMissingValuesAndRenames`, `StoredValuesAreKept`, `TakenFinalNameLeavesTheFileUntouched`, `UnreadablePartsAreReportedAndNotCounted`, `UnknownFileIsAnError` | The full recovery rule set. Recalculated stats equal what a normal close stored. A second recovery has nothing to do |
 
 `BackendFactory_test` and `Recovery_test` depend on the plugin target
-(`add_dependencies(... rawdatafilelibs_rdfmem_duneRawDataFileBackend)`). Note that
+(`add_dependencies(... daqdatafilelibs_rdfmem_duneRawDataFileBackend)`). Note that
 `dbt-build --unittest` exits 0 even when a case fails, so read the per-case output.
 
-### 14.2 rawdatafilelibs Python tests (`test/python/test_rawdatafilelibs.py`, 9 tests)
+### 14.2 daqdatafilelibs Python tests (`test/python/test_daqdatafilelibs.py`, 9 tests)
 
 They need no recorded data, and use `*.rdfmem` files (the test plugin, on `CET_PLUGIN_PATH` in a work
 area) with an autouse fixture that clears the store:
@@ -1515,7 +1515,7 @@ area) with an autouse fixture that clears the store:
 ## 15. Known limitations and open points
 
 These are points visible in the code at the commits above. There are no `TODO`, `FIXME`, `XXX` or
-`REVIEW` markers in rawdatafilelibs. The only one in hdf5libs is a `FIXME` in a test
+`REVIEW` markers in daqdatafilelibs. The only one in hdf5libs is a `FIXME` in a test
 app (`hdf5libs:test/apps/HDF5LIBS_TestDumpRecord.cpp:242`). Items 3 to 6 are also in the "Known
 limitations" list of `docs/README.md`.
 
@@ -1553,11 +1553,11 @@ limitations" list of `docs/README.md`.
    works.
 8. **Write performance.** The HDF5 writer flushes after every dataset, as before. Flushing per
    record is an option, but nothing has been measured.
-9. **Packaging.** rawdatafilelibs is staged in a private repository. It still has to move to
+9. **Packaging.** daqdatafilelibs is staged in a private repository. It still has to move to
    DUNE-DAQ and be added to the Spack recipes, `release.yaml` and the release
    `dbt-build-order.cmake` (after daqdataformats, before hdf5libs).
 
-**Fixed since the first review** (rawdatafilelibs `0a0bf65`, hdf5libs `879965f`)
+**Fixed since the first review** (daqdatafilelibs `0a0bf65`, hdf5libs `879965f`)
 - A failed `write_record` left the record partly stored, so a retry gave `RecordAlreadyExists`:
   now removed through `WriterBackend::discard_record` (§6.1).
 - The writer didn't reject duplicate SourceIDs within a record: now `DuplicateSourceID` (§8).

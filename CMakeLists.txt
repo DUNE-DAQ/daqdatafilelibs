@@ -45,9 +45,9 @@ daq_add_plugin(rdfmem duneRawDataFileBackend TEST LINK_LIBRARIES daqdatafilelibs
 daq_add_application(rawdatafile_recover rawdatafile_recover.cxx LINK_LIBRARIES daqdatafilelibs)
 
 ##############################################################################
-# Python bindings (the C++-mirror module _daq_rawdatafilelibs_py; the Pythonic layer is in python/)
+# Python bindings (the C++-mirror module _daq_daqdatafilelibs_py; the Pythonic layer is in python/)
 
-daq_add_python_bindings(*.cpp LINK_LIBRARIES rawdatafilelibs)
+daq_add_python_bindings(*.cpp LINK_LIBRARIES daqdatafilelibs)
 
 ##############################################################################
 # Unit Tests (the Python tests are in test/python, run with pytest)

@@ -12,13 +12,13 @@ The format is chosen from the file's extension (e.g. ".hdf5" loads the hdf5libs 
 import daqdataformats  # noqa: F401
 import detdataformats  # noqa: F401
 
-from . import _daq_rawdatafilelibs_py
-from ._daq_rawdatafilelibs_py import *
+from . import _daq_daqdatafilelibs_py
+from ._daq_daqdatafilelibs_py import *
 from .rawdatafile import RawDataFile, Record, as_record_id, create, make_selector, open  # noqa: F401, A004
 
-# "from rawdatafilelibs import *" gives the C++-mirror names and the Pythonic classes, but not
-# open() and create(), which would shadow the builtin open; use rawdatafilelibs.open().
-__all__ = [name for name in dir(_daq_rawdatafilelibs_py) if not name.startswith("_")] + [
+# "from daqdatafilelibs import *" gives the C++-mirror names and the Pythonic classes, but not
+# open() and create(), which would shadow the builtin open; use daqdatafilelibs.open().
+__all__ = [name for name in dir(_daq_daqdatafilelibs_py) if not name.startswith("_")] + [
     "RawDataFile",
     "Record",
     "as_record_id",

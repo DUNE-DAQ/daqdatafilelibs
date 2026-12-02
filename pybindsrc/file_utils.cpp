@@ -8,7 +8,7 @@
 
 #include "registrators.hpp"
 
-#include "rawdatafilelibs/FileUtils.hpp"
+#include "daqdatafilelibs/FileUtils.hpp"
 
 #include <pybind11/pybind11.h>
 #include <pybind11/stl.h>
@@ -19,7 +19,7 @@
 
 namespace py = pybind11;
 
-namespace dunedaq::rawdatafilelibs::python {
+namespace dunedaq::daqdatafilelibs::python {
 
 void
 register_file_utils(py::module& m)
@@ -53,4 +53,4 @@ register_file_utils(py::module& m)
   m.def("get_free_space", &get_free_space, py::arg("path"), "Bytes available on the filesystem holding path, or None");
 }
 
-} // namespace dunedaq::rawdatafilelibs::python
+} // namespace dunedaq::daqdatafilelibs::python

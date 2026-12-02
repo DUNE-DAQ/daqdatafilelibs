@@ -1,8 +1,8 @@
 """Pythonic access to DUNE DAQ raw data files, of any format.
 
-    import rawdatafilelibs
+    import daqdatafilelibs
 
-    with rawdatafilelibs.open("run001234_0000_dataflow0.hdf5") as f:
+    with daqdatafilelibs.open("run001234_0000_dataflow0.hdf5") as f:
         print(f.metadata.run_number, f.record_type, len(f))
         for record in f:                                   # records in order
             print(record.id, record.header.get_trigger_timestamp())
@@ -21,13 +21,13 @@ import warnings
 import daqdataformats
 import detdataformats
 
-from . import _daq_rawdatafilelibs_py as _cpp
+from . import _daq_daqdatafilelibs_py as _cpp
 
 __all__ = ["RawDataFile", "Record", "as_record_id", "create", "make_selector", "open"]
 
 
 def _deprecated(old, new):
-    warnings.warn(f"rawdatafilelibs RawDataFile.{old} is deprecated; use {new}", DeprecationWarning, stacklevel=3)
+    warnings.warn(f"daqdatafilelibs RawDataFile.{old} is deprecated; use {new}", DeprecationWarning, stacklevel=3)
 
 
 def as_record_id(record_id):
@@ -69,10 +69,10 @@ def _subdetector(value):
 
 
 def make_selector(subsystem=None, fragment_type=None, subdetector=None):
-    """A daqdataformats.SourceIDSelector; each criterion may be an enum value or its name
+    """A SourceIDSelector; each criterion may be an enum value or its name
     (e.g. subsystem="Detector_Readout", fragment_type="WIBEth", subdetector="HD_TPC").
     """
-    return daqdataformats.SourceIDSelector(
+    return _cpp.SourceIDSelector(
         subsystem=_subsystem(subsystem),
         fragment_type=_fragment_type(fragment_type),
         subdetector=_subdetector(subdetector),
@@ -141,7 +141,7 @@ class Record:
 
 
 class RawDataFile:
-    """A raw data file opened for reading. Use rawdatafilelibs.open()."""
+    """A raw data file opened for reading. Use daqdatafilelibs.open()."""
 
     def __init__(self, path, backend=""):
         self.reader = _cpp.open_raw_data_file(str(path), backend)
@@ -281,9 +281,9 @@ class RawDataFile:
         """The fragment with this SourceID, or (deprecated, as HDF5RawDataFile allowed) this encoded GeoID."""
         record_id = as_record_id(record_id)
         if isinstance(source_id, int):
-            _deprecated("get_frag(record, geo_id)", "the GeoID map, geo_id_map.get_source_ids(GeoID.decode(geo_id))")
+            _deprecated("get_frag(record, geo_id)", "daqdatafilelibs.get_source_ids(geo_id_map, GeoID.decode(geo_id))")
             # as HDF5RawDataFile did: the first SourceID, even for a GeoID listed under several
-            found = self.geo_id_map.get_source_ids(detdataformats.GeoID.decode(source_id))
+            found = _cpp.get_source_ids(self.geo_id_map, detdataformats.GeoID.decode(source_id))
             if not found:
                 raise KeyError(f"no SourceID for GeoID {source_id}")
             source_id = found[0]

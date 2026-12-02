@@ -8,11 +8,11 @@
 
 #include "registrators.hpp"
 
-#include "rawdatafilelibs/Backend.hpp"
-#include "rawdatafilelibs/BackendFactory.hpp"
-#include "rawdatafilelibs/InMemoryBackend.hpp"
-#include "rawdatafilelibs/RawDataFileReader.hpp"
-#include "rawdatafilelibs/RawDataFileWriter.hpp"
+#include "daqdatafilelibs/Backend.hpp"
+#include "daqdatafilelibs/BackendFactory.hpp"
+#include "daqdatafilelibs/InMemoryBackend.hpp"
+#include "daqdatafilelibs/RawDataFileReader.hpp"
+#include "daqdatafilelibs/RawDataFileWriter.hpp"
 
 #include <pybind11/pybind11.h>
 #include <pybind11/stl.h>
@@ -23,7 +23,7 @@
 
 namespace py = pybind11;
 
-namespace dunedaq::rawdatafilelibs::python {
+namespace dunedaq::daqdatafilelibs::python {
 
 namespace {
 // __exit__ for a "with" block: closes the file. A close failure is raised as usual, unless the
@@ -58,8 +58,6 @@ register_backends(py::module& m)
 void
 register_reader(py::module& m)
 {
-  using daqdataformats::SourceIDSelector;
-
   py::class_<RawDataFileReader>(m, "RawDataFileReader")
     .def("get_file_name", &RawDataFileReader::get_file_name)
     .def("get_metadata", &RawDataFileReader::get_metadata, py::return_value_policy::copy)
@@ -102,7 +100,7 @@ register_reader(py::module& m)
            return close_on_exit(self, exc_type, exc_value);
          })
     .def("__repr__", [](const RawDataFileReader& self) {
-      return "<rawdatafilelibs::RawDataFileReader " + self.get_file_name() + ">";
+      return "<daqdatafilelibs::RawDataFileReader " + self.get_file_name() + ">";
     });
 }
 
@@ -135,7 +133,7 @@ register_writer(py::module& m)
            return close_on_exit(self, exc_type, exc_value);
          })
     .def("__repr__", [](const RawDataFileWriter& self) {
-      return "<rawdatafilelibs::RawDataFileWriter " + self.get_current_file_name() + ">";
+      return "<daqdatafilelibs::RawDataFileWriter " + self.get_current_file_name() + ">";
     });
 }
 
@@ -182,4 +180,4 @@ register_raw_data_file(py::module& m)
   register_factory(m);
 }
 
-} // namespace dunedaq::rawdatafilelibs::python
+} // namespace dunedaq::daqdatafilelibs::python
