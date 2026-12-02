@@ -39,7 +39,7 @@ matching_geo_ids(const SourceIDGeoIDMap& geo_id_map, Predicate&& keep)
 SourceIDGeoIDMap
 geo_id_map_from_encoded(const encoded_geo_id_map_t& encoded_map)
 {
-  // std::map iterates in SourceID order, so the entries come out grouped as the map stores them
+  // std::map iterates in SourceID order, so the entries come out grouped by SourceID
   std::vector<SourceIDGeoIDMapEntry> entries;
   for (auto const& [source_id, encoded_geo_ids] : encoded_map) {
     std::set<uint64_t> seen; // NOLINT(build/unsigned)
