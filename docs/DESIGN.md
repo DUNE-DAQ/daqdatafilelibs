@@ -228,6 +228,7 @@ classDiagram
         +get_fragment_source_ids(RecordID, SourceIDSelector) set~SourceID~
         +get_geo_ids(RecordID, SourceIDSelector) set~GeoID~
         +get_fragment(RecordID, SourceID) unique_ptr~Fragment~
+        +get_fragment_header(RecordID, SourceID) FragmentHeader
         +get_fragments(RecordID, SourceIDSelector) vector~unique_ptr~Fragment~~
         +get_trigger_record_header(RecordID) unique_ptr~TriggerRecordHeader~
         +get_timeslice_header(RecordID) unique_ptr~TimeSliceHeader~
@@ -266,6 +267,7 @@ classDiagram
         +read_record_ids()* set~RecordID~
         +read_record_index(RecordID)* RecordIndex
         +read_blob(RecordID, SourceID)* Blob
+        +read_fragment_header(RecordID, SourceID) FragmentHeader
         +close()* void
     }
 
@@ -312,6 +314,7 @@ The virtual members of the backend interfaces and their defaults:
 | | `read_metadata()`, `read_geo_id_map()`, `read_record_ids()` | yes | | Called once each, by the reader's constructor |
 | | `read_record_index(record_id)` | yes | | Called at most once per record (the reader caches the result) |
 | | `read_blob(record_id, source_id)` | yes | | The bytes of the record header (when `source_id` is the header's SourceID) or of a fragment |
+| | `read_fragment_header(record_id, source_id)` | no | `read_blob`, then the first `sizeof(FragmentHeader)` bytes; `std::length_error` if shorter | A fragment's header. Override it when the format can read the header without the payload (HDF5 does). Only called for a fragment's SourceID |
 | | `close()` | yes | | Must release the file even when it throws, and be harmless if `open()` failed or was never called |
 | | `~ReaderBackend()` | virtual | `= default` | |
 | `WriterBackend` | `open(path, metadata, geo_id_map)` | yes | | Creates a new file. Must fail, leaving any existing file untouched, if `path` exists |
@@ -775,6 +778,7 @@ read lazily, one record at a time, on the first call that needs them, and are ca
 | `get_fragment_source_ids(rid, sel)` | `get_record_index(rid).get_fragment_source_ids(sel)`. The record header's SourceID is never included |
 | `get_geo_ids(rid, sel)` | For each selected SourceID of the record, its GeoIDs from the file's map, as a set |
 | `get_fragment(rid, sid)` | See 5.1. The stored data must be at least `sizeof(FragmentHeader)`. The header's `size` must not exceed the data and must not be smaller than `sizeof(FragmentHeader)`. Otherwise `RecordPartUnreadable` |
+| `get_fragment_header(rid, sid)` | The fragment's header through the backend's `read_fragment_header`, without the payload where the backend allows. Same errors as `get_fragment`: `SourceIDNotFound` for a SourceID that is not a fragment of the record (the record header's included), `RecordPartUnreadable` if the backend throws or the header's `size` is smaller than `sizeof(FragmentHeader)` |
 | `get_fragments(rid, sel)` | `get_fragment` for each selected SourceID, in SourceID order |
 | `get_trigger_record_header(rid)` | First `RecordTypeMismatch` if the file's type is `kTimeSlice`. Reads the blob of the index's header SourceID, and checks that it holds a `TriggerRecordHeaderData` and all the `ComponentRequest`s that it claims, else `RecordPartUnreadable`. Then copies it into a new `TriggerRecordHeader` (`TriggerRecordHeader(buffer, true)`), and the buffer is freed |
 | `get_timeslice_header(rid)` | First `RecordTypeMismatch` if the file's type is `kTriggerRecord`. The blob must be at least `sizeof(TimeSliceHeader)`, else `RecordPartUnreadable`. Copies it with `memcpy` |
@@ -1031,7 +1035,7 @@ Python they arrive as `RuntimeError` (the tests match on `RuntimeError`).
 | `FileWriteFailed` | record_id, file, message | Backend `write_record` throws a `std::exception`. The writer has then called `discard_record`; the message says "the partly written record was removed" or "the record may remain partly stored (...)" | `RawDataFileWriter.cpp` |
 | `FileClosed` | file | Reader: any data access after `close()` (`get_record_index`, and everything built on it, plus `get_backend`). Writer: `write()`, `record_exists()` or `get_backend()` after `close()` | both |
 | `RecordIDNotFound` | record_id, file | Reader: the record is not in the file | `RawDataFileReader.cpp` |
-| `SourceIDNotFound` | source_id, record_id, file | Reader `get_fragment`: the SourceID is not in the record's index | `RawDataFileReader.cpp` |
+| `SourceIDNotFound` | source_id, record_id, file | Reader `get_fragment`, `get_fragment_header`: the SourceID is not a fragment in the record's index | `RawDataFileReader.cpp` |
 | `RecordIndexReadFailed` | record_id, file, message | Reader: the backend's `read_record_index` throws | `RawDataFileReader.cpp` |
 | `RecordPartUnreadable` | source_id, record_id, file, message | Reader: the SourceID is listed in the index (or is the header's) but `read_blob` throws, or the stored bytes are too short or inconsistent for a Fragment, TriggerRecordHeader or TimeSliceHeader | `RawDataFileReader.cpp` |
 | `RecordAlreadyExists` | record_id, file | Writer: `backend->record_exists(rid)` is true | `RawDataFileWriter.cpp` |
@@ -1218,12 +1222,13 @@ The on-disk layout is the one `HDF5RawDataFile` writes: file layout version 8 (`
 
 | Interface member | HDF5 implementation |
 |---|---|
-| `open` | Opens `ReadOnly` (or `ReadWrite` with `allow_writing`). Reads `filelayout_params`/`filelayout_version`, or else logs `MissingFileLayout` (info) and uses version 0. The `record_type` attribute must match the layout's record name prefix for version 2 and later, else `BadRecordType` |
+| `open` | Opens `ReadOnly` (or `ReadWrite` with `allow_writing`). Reads `filelayout_params`/`filelayout_version`, or else logs `MissingFileLayout` (info) and uses version 0. A version above the one this release writes gives `IncompatibleFileLayoutVersion`. The `record_type` attribute must match the layout's record name prefix for version 2 and later, else `BadRecordType` |
 | `read_metadata` | File attributes into `FileMetadata`. Timestamps are read as integers or as decimal strings (before version 6). `file_recovery_timestamp` goes into `recovery_timestamp_ms`. `layout_version` is the layout version |
 | `read_geo_id_map` | The file-level map, through `HDF5SourceIDHandler`, then `daqdatafilelibs::geo_id_map_from_encoded` |
 | `read_record_ids` | Top-level groups named exactly `<prefix><digits>[.<digits>]`. Others are ignored |
 | `read_record_index` | Version 3 and later: from the stored record-level maps. A SourceID listed under two fragment types gives `DuplicateSourceIDInRecord` (a warning, once per file), and the type named in its dataset path is kept. Version 2 and earlier (legacy, read-only): scans the record's dataset paths, takes SourceIDs from the paths through the layout, and stores no fragment types or subdetectors. The header gets the default (invalid) SourceID. The header's SourceID is never listed as a fragment |
-| `read_blob` | `read_dataset(get_dataset_path(record_id, source_id))` into `allocate_blob` memory |
+| `read_blob` | The record header: `read_dataset(path)`. A fragment: `read_fragment(path)`, which from version 8 on puts the `fragment_header` attribute in front of the stored payload (`FragmentSizeMismatch` if the header's `size` disagrees, `InvalidHDF5Attribute` if the attribute is missing or not 72 bytes). In `allocate_blob` memory |
+| `read_fragment_header` | `read_fragment_header(path)`: the attribute from version 8 on, the dataset's first 72 bytes before (`FragmentTooShort` if the dataset is shorter). The payload is not read |
 | `close` | Clears the cache and moves the file out (flushes if writable) |
 
 ### 11.3 Expert extras
@@ -1318,6 +1323,8 @@ and HDF5 backends do.
    - `read_blob(rid, sid)`: return a `Blob` from `allocate_blob(size)`, never `new[]`. When `sid`
      is the index's header SourceID, return the header bytes. Throw if there is no such data (the
      reader reports `RecordPartUnreadable`).
+   - `read_fragment_header(rid, sid)` (optional): override it if the format can read a fragment's
+     header without its payload; the default reads the whole fragment.
    - `close()`: release the file even if something throws (move the handle into a local first),
      and be harmless if `open()` failed or was never called.
 3. **Implement `WriterBackend`:**
