@@ -119,6 +119,10 @@ class Record:
     def fragment(self, source_id):
         return self._file.reader.get_fragment(self.id, source_id)
 
+    def fragment_header(self, source_id):
+        """The fragment's FragmentHeader, without reading its payload where the format allows."""
+        return self._file.reader.get_fragment_header(self.id, source_id)
+
     def fragments(self, subsystem=None, fragment_type=None, subdetector=None):
         """The selected fragments, read one at a time, in SourceID order."""
         for source_id in self.source_ids(subsystem, fragment_type, subdetector):
@@ -288,6 +292,10 @@ class RawDataFile:
                 raise KeyError(f"no SourceID for GeoID {source_id}")
             source_id = found[0]
         return self.reader.get_fragment(record_id, source_id)
+
+    def get_frag_header(self, record_id, source_id):
+        """The FragmentHeader of the fragment with this SourceID."""
+        return self.reader.get_fragment_header(as_record_id(record_id), source_id)
 
     def get_trh(self, record_id):
         return self.reader.get_trigger_record_header(as_record_id(record_id))

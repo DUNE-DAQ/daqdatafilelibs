@@ -77,6 +77,11 @@ register_reader(py::module& m)
          py::arg("selector") = SourceIDSelector{},
          "GeoIDs of the selected fragments actually present in the record")
     .def("get_fragment", &RawDataFileReader::get_fragment, py::arg("record_id"), py::arg("source_id"))
+    .def("get_fragment_header",
+         &RawDataFileReader::get_fragment_header,
+         py::arg("record_id"),
+         py::arg("source_id"),
+         "A fragment's FragmentHeader, without its payload where the format allows")
     .def("get_fragments",
          &RawDataFileReader::get_fragments,
          py::arg("record_id"),
