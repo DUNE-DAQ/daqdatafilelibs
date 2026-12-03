@@ -314,7 +314,7 @@ The virtual members of the backend interfaces and their defaults:
 | | `read_metadata()`, `read_geo_id_map()`, `read_record_ids()` | yes | | Called once each, by the reader's constructor |
 | | `read_record_index(record_id)` | yes | | Called at most once per record (the reader caches the result) |
 | | `read_blob(record_id, source_id)` | yes | | The bytes of the record header (when `source_id` is the header's SourceID) or of a fragment |
-| | `read_fragment_header(record_id, source_id)` | no | `read_blob`, then the first `sizeof(FragmentHeader)` bytes; `std::length_error` if shorter | A fragment's header. Override it when the format can read the header without the payload (HDF5 does). Only called for a fragment's SourceID |
+| | `read_fragment_header(record_id, source_id)` | no | `read_blob`, then the first `sizeof(FragmentHeader)` bytes; `std::length_error` if the data is shorter than a header or than the header's `size` | A fragment's header. Override it when the format can read the header without the payload (HDF5 does). Only called for a fragment's SourceID |
 | | `close()` | yes | | Must release the file even when it throws, and be harmless if `open()` failed or was never called |
 | | `~ReaderBackend()` | virtual | `= default` | |
 | `WriterBackend` | `open(path, metadata, geo_id_map)` | yes | | Creates a new file. Must fail, leaving any existing file untouched, if `path` exists |
@@ -1228,7 +1228,7 @@ The on-disk layout is the one `HDF5RawDataFile` writes: file layout version 8 (`
 | `read_record_ids` | Top-level groups named exactly `<prefix><digits>[.<digits>]`. Others are ignored |
 | `read_record_index` | Version 3 and later: from the stored record-level maps. A SourceID listed under two fragment types gives `DuplicateSourceIDInRecord` (a warning, once per file), and the type named in its dataset path is kept. Version 2 and earlier (legacy, read-only): scans the record's dataset paths, takes SourceIDs from the paths through the layout, and stores no fragment types or subdetectors. The header gets the default (invalid) SourceID. The header's SourceID is never listed as a fragment |
 | `read_blob` | The record header: `read_dataset(path)`. A fragment: `read_fragment(path)`, which from version 8 on puts the `fragment_header` attribute in front of the stored payload (`FragmentSizeMismatch` if the header's `size` disagrees, `InvalidHDF5Attribute` if the attribute is missing or not 72 bytes). In `allocate_blob` memory |
-| `read_fragment_header` | `read_fragment_header(path)`: the attribute from version 8 on, the dataset's first 72 bytes before (`FragmentTooShort` if the dataset is shorter). The payload is not read |
+| `read_fragment_header` | `read_fragment_header(path)`: the attribute from version 8 on, the dataset's first 72 bytes before (`FragmentTooShort` if the dataset is shorter). The header's `size` is checked against what is stored, as `read_fragment` does (`FragmentSizeMismatch`). The payload is not read |
 | `close` | Clears the cache and moves the file out (flushes if writable) |
 
 ### 11.3 Expert extras
