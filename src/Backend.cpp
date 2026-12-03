@@ -39,6 +39,10 @@ ReaderBackend::read_fragment_header(const daqdataformats::RecordID& record_id,
     throw std::length_error("stored data (" + std::to_string(blob.size) + " bytes) is shorter than a FragmentHeader");
   }
   std::memcpy(&header, blob.data.get(), sizeof(header));
+  if (header.size > blob.size) {
+    throw std::length_error("its FragmentHeader gives a size (" + std::to_string(header.size) +
+                            " bytes) larger than the stored data (" + std::to_string(blob.size) + " bytes)");
+  }
   return header;
 }
 

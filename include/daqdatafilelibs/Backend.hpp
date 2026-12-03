@@ -114,7 +114,8 @@ public:
   virtual Blob read_blob(const daqdataformats::RecordID& record_id, const daqdataformats::SourceID& source_id) = 0;
 
   /// A fragment's FragmentHeader. This default reads the whole fragment with read_blob() and throws
-  /// std::length_error if it is shorter than a header; a format that can read the header alone overrides it.
+  /// std::length_error if it is shorter than a header or than the size the header gives; a format that
+  /// can read the header alone overrides it, with the same checks.
   virtual daqdataformats::FragmentHeader read_fragment_header(const daqdataformats::RecordID& record_id,
                                                               const daqdataformats::SourceID& source_id);
 
