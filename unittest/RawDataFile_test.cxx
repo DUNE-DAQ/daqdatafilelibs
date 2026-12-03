@@ -362,14 +362,17 @@ BOOST_AUTO_TEST_CASE(FragmentHeaderAlone)
   file->blobs[std::make_pair(RecordID{ 1 }, tpc_0)].resize(sizeof(FragmentHeader) - 1);
   BOOST_REQUIRE_THROW(reader->get_fragment_header(RecordID{ 1 }, tpc_0),
                       dunedaq::daqdatafilelibs::RecordPartUnreadable);
-  // a header that gives a size smaller than itself
+  // a header that gives a size smaller than itself, or larger than the stored data (a truncated fragment)
   auto& pds_blob = file->blobs[std::make_pair(RecordID{ 1 }, pds_0)];
   FragmentHeader bad_header;
   std::memcpy(&bad_header, pds_blob.data(), sizeof(bad_header));
-  bad_header.size = sizeof(FragmentHeader) - 1;
-  std::memcpy(pds_blob.data(), &bad_header, sizeof(bad_header));
-  BOOST_REQUIRE_THROW(reader->get_fragment_header(RecordID{ 1 }, pds_0),
-                      dunedaq::daqdatafilelibs::RecordPartUnreadable);
+  for (auto bad_size : { sizeof(FragmentHeader) - 1, pds_blob.size() + 1 }) {
+    bad_header.size = bad_size;
+    std::memcpy(pds_blob.data(), &bad_header, sizeof(bad_header));
+    BOOST_REQUIRE_THROW(reader->get_fragment(RecordID{ 1 }, pds_0), dunedaq::daqdatafilelibs::RecordPartUnreadable);
+    BOOST_REQUIRE_THROW(reader->get_fragment_header(RecordID{ 1 }, pds_0),
+                        dunedaq::daqdatafilelibs::RecordPartUnreadable);
+  }
   // missing data
   file->blobs.erase(std::make_pair(RecordID{ 1 }, pds_0));
   BOOST_REQUIRE_THROW(reader->get_fragment_header(RecordID{ 1 }, pds_0),
