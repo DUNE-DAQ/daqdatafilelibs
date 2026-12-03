@@ -30,7 +30,8 @@ allocate_blob(size_t size)
 }
 
 daqdataformats::FragmentHeader
-ReaderBackend::read_fragment_header(const daqdataformats::RecordID& record_id, const daqdataformats::SourceID& source_id)
+ReaderBackend::read_fragment_header(const daqdataformats::RecordID& record_id,
+                                    const daqdataformats::SourceID& source_id)
 {
   Blob blob = read_blob(record_id, source_id);
   daqdataformats::FragmentHeader header;
