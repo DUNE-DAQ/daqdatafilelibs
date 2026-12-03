@@ -64,6 +64,10 @@ public:
   std::set<detdataformats::GeoID> get_geo_ids(const RecordID& record_id, const SourceIDSelector& selector = {}) const;
 
   std::unique_ptr<daqdataformats::Fragment> get_fragment(const RecordID& record_id, const SourceID& source_id) const;
+  /// A fragment's header, without its payload where the format allows. Throws as get_fragment() does:
+  /// SourceIDNotFound if source_id is not a fragment of the record (the record header's SourceID isn't),
+  /// RecordPartUnreadable if the header can't be read or gives a size smaller than itself.
+  daqdataformats::FragmentHeader get_fragment_header(const RecordID& record_id, const SourceID& source_id) const;
   std::vector<std::unique_ptr<daqdataformats::Fragment>> get_fragments(const RecordID& record_id,
                                                                        const SourceIDSelector& selector = {}) const;
 

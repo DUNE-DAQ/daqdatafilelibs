@@ -338,6 +338,47 @@ BOOST_AUTO_TEST_CASE(LookupErrors)
   BOOST_REQUIRE_NO_THROW(reader->close());
 }
 
+// get_fragment_header() through the backend's default (read the whole fragment, keep its header)
+BOOST_AUTO_TEST_CASE(FragmentHeaderAlone)
+{
+  auto writer = make_writer("headers.rdfmem");
+  writer->write(make_trigger_record(1, false));
+  writer->close();
+
+  auto reader = make_reader("headers.rdfmem");
+  auto original = make_trigger_record(1, false);
+  for (auto const& fragment : original.get_fragments_ref()) {
+    auto header = reader->get_fragment_header(RecordID{ 1 }, fragment->get_element_id());
+    BOOST_REQUIRE_EQUAL(std::memcmp(&header, fragment->get_storage_location(), sizeof(header)), 0);
+  }
+
+  // the record header and a SourceID that isn't in the record are not fragments of it
+  BOOST_REQUIRE_THROW(reader->get_fragment_header(RecordID{ 1 }, trb), dunedaq::daqdatafilelibs::SourceIDNotFound);
+  BOOST_REQUIRE_THROW(reader->get_fragment_header(RecordID{ 1 }, tpc_1), dunedaq::daqdatafilelibs::SourceIDNotFound);
+  BOOST_REQUIRE_THROW(reader->get_fragment_header(RecordID{ 9 }, tpc_0), dunedaq::daqdatafilelibs::RecordIDNotFound);
+
+  auto file = InMemoryStore::instance().find("headers.rdfmem");
+  // stored data shorter than a header
+  file->blobs[std::make_pair(RecordID{ 1 }, tpc_0)].resize(sizeof(FragmentHeader) - 1);
+  BOOST_REQUIRE_THROW(reader->get_fragment_header(RecordID{ 1 }, tpc_0),
+                      dunedaq::daqdatafilelibs::RecordPartUnreadable);
+  // a header that gives a size smaller than itself
+  auto& pds_blob = file->blobs[std::make_pair(RecordID{ 1 }, pds_0)];
+  FragmentHeader bad_header;
+  std::memcpy(&bad_header, pds_blob.data(), sizeof(bad_header));
+  bad_header.size = sizeof(FragmentHeader) - 1;
+  std::memcpy(pds_blob.data(), &bad_header, sizeof(bad_header));
+  BOOST_REQUIRE_THROW(reader->get_fragment_header(RecordID{ 1 }, pds_0),
+                      dunedaq::daqdatafilelibs::RecordPartUnreadable);
+  // missing data
+  file->blobs.erase(std::make_pair(RecordID{ 1 }, pds_0));
+  BOOST_REQUIRE_THROW(reader->get_fragment_header(RecordID{ 1 }, pds_0),
+                      dunedaq::daqdatafilelibs::RecordPartUnreadable);
+
+  reader->close();
+  BOOST_REQUIRE_THROW(reader->get_fragment_header(RecordID{ 1 }, tpc_0), dunedaq::daqdatafilelibs::FileClosed);
+}
+
 BOOST_AUTO_TEST_CASE(WriteErrors)
 {
   auto writer = make_writer("write_errors.rdfmem");

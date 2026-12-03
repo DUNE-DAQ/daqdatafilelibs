@@ -175,6 +175,32 @@ RawDataFileReader::get_fragment(const RecordID& record_id, const SourceID& sourc
                                                     daqdataformats::Fragment::BufferAdoptionMode::kTakeOverBuffer);
 }
 
+daqdataformats::FragmentHeader
+RawDataFileReader::get_fragment_header(const RecordID& record_id, const SourceID& source_id) const
+{
+  auto const& index = get_record_index(record_id);
+  if (!index.contains_fragment(source_id)) {
+    throw SourceIDNotFound(ERS_HERE, source_id.to_string(), record_id.to_string(), m_file_name);
+  }
+
+  daqdataformats::FragmentHeader header;
+  try {
+    header = m_backend->read_fragment_header(record_id, source_id);
+  } catch (std::exception const& excpt) {
+    throw RecordPartUnreadable(
+      ERS_HERE, source_id.to_string(), record_id.to_string(), m_file_name, excpt.what(), excpt);
+  }
+  if (header.size < sizeof(daqdataformats::FragmentHeader)) {
+    throw RecordPartUnreadable(ERS_HERE,
+                               source_id.to_string(),
+                               record_id.to_string(),
+                               m_file_name,
+                               "its FragmentHeader gives a size (" + std::to_string(header.size) +
+                                 " bytes) smaller than the header itself");
+  }
+  return header;
+}
+
 std::vector<std::unique_ptr<daqdataformats::Fragment>>
 RawDataFileReader::get_fragments(const RecordID& record_id, const SourceIDSelector& selector) const
 {
