@@ -151,13 +151,18 @@ RawDataFileReader::read_blob(const RecordID& record_id, const SourceID& source_i
   }
 }
 
+void
+RawDataFileReader::check_is_fragment(const RecordID& record_id, const SourceID& source_id) const
+{
+  if (!get_record_index(record_id).contains_fragment(source_id)) {
+    throw SourceIDNotFound(ERS_HERE, source_id.to_string(), record_id.to_string(), m_file_name);
+  }
+}
+
 std::unique_ptr<daqdataformats::Fragment>
 RawDataFileReader::get_fragment(const RecordID& record_id, const SourceID& source_id) const
 {
-  auto const& index = get_record_index(record_id);
-  if (!index.contains_fragment(source_id)) {
-    throw SourceIDNotFound(ERS_HERE, source_id.to_string(), record_id.to_string(), m_file_name);
-  }
+  check_is_fragment(record_id, source_id);
 
   Blob blob = read_blob(record_id, source_id);
   // the fragment's own size must cover its header and fit in the stored data
@@ -178,10 +183,7 @@ RawDataFileReader::get_fragment(const RecordID& record_id, const SourceID& sourc
 daqdataformats::FragmentHeader
 RawDataFileReader::get_fragment_header(const RecordID& record_id, const SourceID& source_id) const
 {
-  auto const& index = get_record_index(record_id);
-  if (!index.contains_fragment(source_id)) {
-    throw SourceIDNotFound(ERS_HERE, source_id.to_string(), record_id.to_string(), m_file_name);
-  }
+  check_is_fragment(record_id, source_id);
 
   daqdataformats::FragmentHeader header;
   try {

@@ -97,6 +97,8 @@ private:
   void check_open() const;
   void check_record_type(RecordType requested) const;
   Blob read_blob(const RecordID& record_id, const SourceID& source_id) const;
+  /// Throws SourceIDNotFound unless source_id is a fragment of the record (as get_record_index() otherwise)
+  void check_is_fragment(const RecordID& record_id, const SourceID& source_id) const;
 
   std::unique_ptr<ReaderBackend> m_backend;
   std::string m_file_name;
