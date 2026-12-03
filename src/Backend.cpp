@@ -10,6 +10,7 @@
 #include "daqdatafilelibs/FileUtils.hpp"
 
 #include <cstdlib>
+#include <cstring>
 #include <filesystem>
 #include <new>
 #include <stdexcept>
@@ -26,6 +27,18 @@ allocate_blob(size_t size)
     throw std::bad_alloc();
   }
   return Blob{ blob_ptr_t(static_cast<char*>(memory)), size };
+}
+
+daqdataformats::FragmentHeader
+ReaderBackend::read_fragment_header(const daqdataformats::RecordID& record_id, const daqdataformats::SourceID& source_id)
+{
+  Blob blob = read_blob(record_id, source_id);
+  daqdataformats::FragmentHeader header;
+  if (blob.size < sizeof(header)) {
+    throw std::length_error("stored data (" + std::to_string(blob.size) + " bytes) is shorter than a FragmentHeader");
+  }
+  std::memcpy(&header, blob.data.get(), sizeof(header));
+  return header;
 }
 
 bool

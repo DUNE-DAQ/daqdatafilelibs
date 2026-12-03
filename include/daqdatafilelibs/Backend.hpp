@@ -21,6 +21,7 @@
 #include "daqdatafilelibs/FileMetadata.hpp"
 #include "daqdatafilelibs/RecordIndex.hpp"
 
+#include "daqdataformats/FragmentHeader.hpp"
 #include "daqdataformats/RecordID.hpp"
 #include "daqdataformats/SourceID.hpp"
 #include "daqdataformats/SourceIDGeoIDMap.hpp"
@@ -111,6 +112,11 @@ public:
 
   /// The stored bytes of the record header (when source_id is the header's SourceID) or of a fragment
   virtual Blob read_blob(const daqdataformats::RecordID& record_id, const daqdataformats::SourceID& source_id) = 0;
+
+  /// A fragment's FragmentHeader. This default reads the whole fragment with read_blob() and throws
+  /// std::length_error if it is shorter than a header; a format that can read the header alone overrides it.
+  virtual daqdataformats::FragmentHeader read_fragment_header(const daqdataformats::RecordID& record_id,
+                                                              const daqdataformats::SourceID& source_id);
 
   /// Must release the file, even when it throws, and be harmless if open() failed or wasn't called
   virtual void close() = 0;
