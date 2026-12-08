@@ -25,7 +25,7 @@ namespace {
 void
 print_usage(const char* program)
 {
-  std::cout << "Usage: " << program << " [--apply] [--backend <name>] <file>\n"
+  std::cout << "Usage: " << program << " [--apply] [--backend <name>] <file>\n" // NOLINT(runtime/output_format)
             << "  Reports what an unfinished raw data file lacks and what recovery would do.\n"
             << "  --apply           store the missing closing values and rename the file to its final name\n"
             << "  --backend <name>  the file format backend (default: from the file's extension)\n";
@@ -62,15 +62,15 @@ main(int argc, char** argv)
 
   try {
     auto report = dunedaq::daqdatafilelibs::recover_raw_data_file(path, apply, backend_name);
-    std::cout << dunedaq::daqdatafilelibs::to_string(report);
+    std::cout << dunedaq::daqdatafilelibs::to_string(report); // NOLINT(runtime/output_format)
   } catch (ers::Issue const& issue) {
     ers::error(issue);
     return 2;
   } catch (std::exception const& excpt) {
-    std::cerr << "rawdatafile_recover: " << excpt.what() << std::endl;
+    std::cerr << "rawdatafile_recover: " << excpt.what() << std::endl; // NOLINT(runtime/output_format)
     return 2;
   } catch (...) { // NOLINT(runtime/exceptions)
-    std::cerr << "rawdatafile_recover: unknown exception" << std::endl;
+    std::cerr << "rawdatafile_recover: unknown exception" << std::endl; // NOLINT(runtime/output_format)
     return 2;
   }
   return 0;
