@@ -7,11 +7,11 @@ This document describes the code as it is, for developers who review or use the 
 
 | Repository | Branch | Commit | What is covered |
 |---|---|---|---|
-| daqdatafilelibs | `wketchum/rdf-06-python` | `eba8f5d` | everything (rdf-04 core, at `0a0bf65`, plus rdf-06 Python) |
-| hdf5libs | `wketchum/rdf-09-hdf5libs-deprecated` | `0115492` | the HDF5 backend, as the worked example of a backend (rdf-05 at `879965f`) |
-| dfmodules | `wketchum/rdf-07b-geoid-map` | `a3ff1b9` | `FileDataStore`, briefly |
-| daqdataformats | `wketchum/rdf-03-record-index` | (this pass, not yet committed) | `RecordID`, the `Record` concept, the core `SourceIDGeoIDMap`, as far as daqdatafilelibs uses them. `RecordIndex`, `FragmentInfo` and `SourceIDSelector` are no longer there; they moved to daqdatafilelibs |
-| detdataformats | `wketchum/rdf-02-geoid` | `2578423` | `GeoID` |
+| daqdatafilelibs | `wketchum/daqdatafilelibs-initial` | this commit | everything: the C++ library and the Python bindings |
+| hdf5libs | `wketchum/hdf5-backend` | `6228e56` | the HDF5 backend, as the worked example of a backend |
+| dfmodules | `wketchum/daqdatafilelibs-datastore` | `30af12a` | `FileDataStore`, briefly |
+| daqdataformats | `wketchum/rdf-03-record-index` | `afc12fe` | `RecordID`, the `Record` concept, the core `SourceIDGeoIDMap`, as far as daqdatafilelibs uses them. `RecordIndex`, `FragmentInfo` and `SourceIDSelector` are no longer there; they moved to daqdatafilelibs |
+| detdataformats | `wketchum/rdf-02-geoid` | `2398b34` | `GeoID` |
 
 Paths without a repository name are relative to the daqdatafilelibs repository, for example
 `include/daqdatafilelibs/RawDataFileReader.hpp`. Paths in other repositories are written as
@@ -1475,15 +1475,18 @@ lines, including recovery.
 
 ## 14. Testing
 
-### 14.1 daqdatafilelibs C++ unit tests (`unittest/`, 29 cases)
+### 14.1 daqdatafilelibs C++ unit tests (`unittest/`, 38 cases)
 
 | Module | Cases | What they check |
 |---|---|---|
-| `RawDataFile_test.cxx` (16, in-memory backend) | `WriteReadTriggerRecords`, `WriteReadTimeSlices` | Round trips. Fragments are byte-identical. TimeSlice header fields. Writing the wrong type to a TimeSlice file |
+| `RecordIndex_test.cxx` (4) | `FromTriggerRecord`, `FromTimeSlice`, `Selection`, `RebuildFromStoredEntries` | `make_record_index()` for both record types. `SourceIDSelector` by subsystem, subdetector and fragment type. An index rebuilt entry by entry from what a file stores equals the original |
+| `SourceIDGeoIDMapUtils_test.cxx` (4) | `GeoIDQueries`, `EncodedRoundTrip`, `StoredMapWithASharedGeoIDIsStillRead`, `RestrictedToRecord` | The free-function queries on a `SourceIDGeoIDMap`. The packed `uint64_t` form round trip. A GeoID stored under two SourceIDs is kept under both, reported by `get_shared_geo_ids()`, and has no single SourceID. `restricted_to()` leaves out fragments missing from a record |
+| `RawDataFile_test.cxx` (17, in-memory backend) | `WriteReadTriggerRecords`, `WriteReadTimeSlices` | Round trips. Fragments are byte-identical. TimeSlice header fields. Writing the wrong type to a TimeSlice file |
 | | `Metadata` | Creation timestamp filled in. Closing timestamp at or after creation. Stored stats equal `get_stats()`. GeoID map round trip |
 | | `SelectionAndGeoIDs` | Subdetector selection. `get_geo_ids` leaves out fragments missing from the record |
 | | `StoredMapWithSharedGeoIDIsRead` | A stored map that shares a GeoID opens (with `SharedGeoIDs`). `get_source_id` gives no answer. The record still reads |
 | | `LookupErrors` | `RecordIDNotFound`, `SourceIDNotFound`, `RecordTypeMismatch`, `RecordPartUnreadable` (blob removed), `FileOpenFailed` (unknown file), `FileClosed`, a second `close()` |
+| | `FragmentHeaderAlone` | `get_fragment_header()` gives the same bytes as the full fragment's header. The record header's SourceID and one not in the record give `SourceIDNotFound`, an unknown record `RecordIDNotFound`. Stored data shorter than a header, a header giving a size smaller than itself or larger than the stored data, and missing data give `RecordPartUnreadable`; after close, `FileClosed` |
 | | `WriteErrors` | `RecordAlreadyExists`, `RecordTypeMismatch`, `FileClosed` (also from `get_backend()` after close), unset record type gives `FileOpenFailed` |
 | | `DuplicateSourceIDsAreRejected` | Two fragments with one SourceID, and a fragment with the header's SourceID: `DuplicateSourceID`, nothing stored, and the record can then be written |
 | | `FailedWriteIsRemoved` | A backend that stores part of a record and throws: `FileWriteFailed`, the record is gone, the stats are as before, and the retry gives a complete record |
@@ -1502,7 +1505,7 @@ lines, including recovery.
 (`add_dependencies(... daqdatafilelibs_rdfmem_duneRawDataFileBackend)`). Note that
 `dbt-build --unittest` exits 0 even when a case fails, so read the per-case output.
 
-### 14.2 daqdatafilelibs Python tests (`test/python/test_daqdatafilelibs.py`, 9 tests)
+### 14.2 daqdatafilelibs Python tests (`test/python/test_daqdatafilelibs.py`, 10 tests)
 
 They need no recorded data, and use `*.rdfmem` files (the test plugin, on `CET_PLUGIN_PATH` in a work
 area) with an autouse fixture that clears the store:
@@ -1514,11 +1517,12 @@ area) with an autouse fixture that clears the store:
 - the writer context manager keeping the block's exception and adding the close failure as a note;
 - the same for the Pythonic reader;
 - bad arguments (`TypeError`, `ValueError`, `RuntimeError` for an unknown file or backend);
-- the selector and record-ID helpers.
+- the selector and record-ID helpers;
+- `RecordIndex` and the GeoID-map queries from Python.
 
 ### 14.3 HDF5 backend tests (hdf5libs, for reference)
 
-`hdf5libs:unittest/HDF5Backend_test.cxx` (17 cases) covers:
+`hdf5libs:unittest/HDF5Backend_test.cxx` (24 cases) covers:
 - round trips through the `hdf5` plugin;
 - the on-disk layout spelled out;
 - the facade writing the same layout and keeping its old semantics;
@@ -1529,7 +1533,9 @@ area) with an autouse fixture that clears the store:
 - never reusing a file;
 - layout/record-type mismatch;
 - recovery (compressed file, dry run, unreadable fragment, truncated file refused);
-- string timestamps.
+- string timestamps;
+- layout version 8 (#149: the fragment header as a dataset attribute): reading a version 7 file, a bad or missing header attribute, a fragment shorter than its header, a newer layout version refused;
+- the facade's `get_frag_header()` and `get_valid_dataset()` (missing record, the record header's SourceID, a file being written).
 
 `hdf5libs:test/python/test_python_api.py` (8 tests, needs `HDF5LIBS_TestWriter` on `PATH`) covers:
 - Pythonic reading with selections;
@@ -1584,9 +1590,8 @@ limitations" list of `docs/README.md`.
    works.
 8. **Write performance.** The HDF5 writer flushes after every dataset, as before. Flushing per
    record is an option, but nothing has been measured.
-9. **Packaging.** daqdatafilelibs is staged in a private repository. It still has to move to
-   DUNE-DAQ and be added to the Spack recipes, `release.yaml` and the release
-   `dbt-build-order.cmake` (after daqdataformats, before hdf5libs).
+9. **Packaging.** daqdatafilelibs is added to the Spack recipes, `release.yaml` and the release
+   `dbt-build-order.cmake` (after trgdataformats, before hdf5libs) by a separate daq-release PR.
 
 **Fixed since the first review** (daqdatafilelibs `0a0bf65`, hdf5libs `879965f`)
 - A failed `write_record` left the record partly stored, so a retry gave `RecordAlreadyExists`:
