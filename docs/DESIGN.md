@@ -193,7 +193,7 @@ log failures, with `ers::error`, and never throw. A close is attempted once and 
 
 CMake (`CMakeLists.txt`) builds one library (all of `src/`), the test plugin
 `daq_add_plugin(rdfmem duneRawDataFileBackend TEST ...)`, the app `rawdatafile_recover`, the Python
-bindings, and four unit-test modules.
+bindings, and six unit-test modules.
 
 ---
 
@@ -212,12 +212,12 @@ classDiagram
 
     class RawDataFileReader {
         -unique_ptr~ReaderBackend~ m_backend
-        -string m_path
+        -string m_file_name
         -FileMetadata m_metadata
         -SourceIDGeoIDMap m_geo_id_map
         -set~RecordID~ m_record_ids
-        -map~RecordID,RecordIndex~ m_index_cache
-        +RawDataFileReader(unique_ptr~ReaderBackend~ backend, string path)
+        -map~RecordID,RecordIndex~ m_record_index_cache
+        +RawDataFileReader(unique_ptr~ReaderBackend~ backend, string file_name)
         +get_file_name() string
         +get_metadata() FileMetadata
         +get_record_type() RecordType
@@ -534,6 +534,7 @@ classDiagram
 
     class HDF5ReaderBackend {
         -bool m_allow_writing
+        -string m_path
         -unique_ptr~File~ m_file
         -unique_ptr~HDF5FileLayout~ m_file_layout
         -string m_record_type_name
@@ -547,7 +548,10 @@ classDiagram
         +get_record_type_name() string
         +get_dataset_path(RecordID, SourceID) string
         +get_dataset_paths(string group_path) vector~string~
+        +get_valid_dataset(string dataset_path) DataSet
         +read_dataset(string dataset_path) Blob
+        +read_fragment(string dataset_path) Blob
+        +read_fragment_header(string dataset_path) FragmentHeader
         -load_record(RecordID) RecordContents
         -scan_legacy_record(RecordID, Group) RecordContents
     }
@@ -564,6 +568,7 @@ classDiagram
 
     class HDF5WriterBackend {
         -HDF5WriterOptions m_options
+        -string m_path
         -unsigned m_compression_level
         -unique_ptr~File~ m_file
         -unique_ptr~HDF5FileLayout~ m_file_layout
@@ -575,7 +580,8 @@ classDiagram
         +store_recovery_metadata(string path, RecoveryScan, FileMetadata) void
         +get_file() File
         +get_file_layout() HDF5FileLayout
-        -write_dataset(vector~string~ path_elements, const void* data, size_t size) pair~string,Group~
+        +get_file_layout_version() uint32_t
+        -write_dataset(vector~string~ path_elements, const void#42; data, size_t size, const FragmentHeader#42; fragment_header) pair~string,Group~
     }
 
     class hdf5_plugin {
@@ -642,6 +648,7 @@ classDiagram
         +get_header_source_id() SourceID
         +get_header_ref() header with get_storage_location(), get_total_size_bytes()
         +get_fragments_ref() fragments
+        +get_total_size_bytes() size_t
     }
 
     class GeoID {
@@ -655,7 +662,7 @@ classDiagram
     }
 
     class SourceIDGeoIDMap {
-        -map#60;SourceID,vector#60;GeoID#62;#62; m_geo_ids
+        -vector~uint8_t~ m_data_arr
         +SourceIDGeoIDMap()
         +SourceIDGeoIDMap(vector entries)
         +SourceIDGeoIDMap(raw buffer)
@@ -664,7 +671,7 @@ classDiagram
         +get_num_entries() size_t
         +at(index) entry
         +get_total_size_bytes() size_t
-        +get_storage_location() void*
+        +get_storage_location() const void#42;
         +get_geo_ids(SourceID) vector~GeoID~
         +get_source_id(GeoID) optional~SourceID~
     }
@@ -693,7 +700,7 @@ classDiagram
   timeslice number. It is ordered with `<=>`, and is the key everywhere: the reader's
   `set<RecordID>`, the index cache, and the backend calls. TimeSlices use sequence 0
   (`make_record_index()` on a TimeSlice).
-- **`daqdataformats::Record`** is a C++20 concept, satisfied by `TriggerRecord` and `TimeSlice`. It requires `get_record_id()`, `get_run_number()`, `get_header_source_id()`, `get_header_ref().get_storage_location()`, `get_header_ref().get_total_size_bytes()` and `get_fragments_ref()`. `RawDataFileWriter::write(TriggerRecord)` and `write(TimeSlice)` both call one private template, `write_any()`, which uses only the concept (`src/RawDataFileWriter.cpp`).
+- **`daqdataformats::Record`** is a C++20 concept, satisfied by `TriggerRecord` and `TimeSlice`. It requires `get_record_id()`, `get_run_number()`, `get_header_source_id()`, `get_header_ref().get_storage_location()`, `get_header_ref().get_total_size_bytes()`, `get_fragments_ref()` and `get_total_size_bytes()` (header plus all fragments; daqdatafilelibs doesn't call it, dfmodules' `FileDataStore::write_record` does). `RawDataFileWriter::write(TriggerRecord)` and `write(TimeSlice)` both call one private template, `write_any()`, which uses only the concept (`src/RawDataFileWriter.cpp`).
 - **`make_record_index(const Record auto&)`** (a free function template, which replaced `RecordIndex::from`) takes the header's SourceID from `get_header_source_id()`. For each
   fragment it records `get_element_id()` with its fragment type and its detector ID as subdetector.
   The fragments are a `std::map<SourceID, FragmentInfo>`, so one SourceID has one entry.
@@ -755,7 +762,7 @@ sequenceDiagram
     opt index of rid not cached yet (lazy load)
         R->>B: read_record_index(rid)
         B-->>R: RecordIndex (std::exception gives RecordIndexReadFailed)
-        R->>R: store in m_index_cache
+        R->>R: store in m_record_index_cache
     end
     R->>R: index.contains_fragment(sid), else SourceIDNotFound
     R->>B: read_blob(rid, sid)
@@ -766,7 +773,7 @@ sequenceDiagram
 
 The record IDs, metadata and GeoID map are read eagerly in the constructor. Record indices are
 read lazily, one record at a time, on the first call that needs them, and are cached until
-`close()` (`m_index_cache`). Fragment bytes are never cached: every `get_fragment` calls
+`close()` (`m_record_index_cache`). Fragment bytes are never cached: every `get_fragment` calls
 `read_blob` again.
 
 ### 5.2 Reader operations
@@ -857,11 +864,7 @@ sequenceDiagram
 ```
 
 Points of detail (`src/RawDataFileWriter.cpp`):
-- `write(TriggerRecord)` gives the backend
-  `BlobView{header.get_element_id(), header.get_storage_location(), header.get_total_size_bytes()}`
-  and, for each fragment, `{get_element_id(), get_storage_location(), get_size()}`.
-  `write(TimeSlice)` copies the `TimeSliceHeader` to a local variable and passes a view of it of
-  `sizeof(TimeSliceHeader)` bytes. No record bytes are copied by the generic layer.
+- `write(TriggerRecord)` and `write(TimeSlice)` both call `write_any()`, which gives the backend `BlobView{record.get_header_source_id(), header.get_storage_location(), header.get_total_size_bytes()}` for the header (for a TimeSlice that is the `TimeSliceHeader` itself, `sizeof(TimeSliceHeader)` bytes) and, for each fragment, `{get_element_id(), get_storage_location(), get_size()}`. No record bytes are copied by the generic layer.
 - The checks run in this order: open, record type, record already present
   (`backend->record_exists`), SourceIDs (the header's and every fragment's must all differ, else
   `DuplicateSourceID`), and then the write. Only the `write_record` call is wrapped into
@@ -918,7 +921,7 @@ any failure is only logged.
 stateDiagram-v2
     direction LR
     [*] --> Checking : RawDataFileWriter(...)
-    Checking --> NotCreated : record type unset, a name exists,<br/>or backend open() fails<br/>(FileOpenFailed)
+    Checking --> NotCreated : no backend, record type unset, a name exists,<br/>or backend open() fails<br/>(FileOpenFailed)
     Checking --> InProgress : backend open() created name.writing
     NotCreated --> [*]
 
@@ -1013,9 +1016,7 @@ Rules, as implemented:
   `unreadable_records`, and its unreadable parts are left out of `calculated_stats`. `to_string()`
   reports "N with unreadable parts (not counted in the recalculated stats)".
 - **Stats in the format's own terms.** `calculated_stats` is computed by the backend, because only
-  the backend knows, for example, the compressed storage size. For HDF5, `recorded_size` is each
-  readable dataset's storage size, `uncompressed_raw_data_size` the element (byte) counts, and
-  `total_file_size` the file size now.
+  the backend knows, for example, the compressed storage size. For HDF5, `recorded_size` is each readable dataset's storage size, `uncompressed_raw_data_size` its element (byte) count, each plus the 72-byte `fragment_header` attribute where there is one (layout version 8), and `total_file_size` the file size now.
 - Failures of `make_writer_backend` give `BackendNotAvailable`, not `RecoveryFailed`. It is also an
   ERS issue, so the app reports it with exit code 2.
 
@@ -1033,7 +1034,7 @@ Python they arrive as `RuntimeError` (the tests match on `RuntimeError`).
 | `FileOpenFailed` | file, message | Reader: no backend given, or the backend's `open`/`read_metadata`/`read_geo_id_map`/`read_record_ids` throws. Writer: no backend given, record type `kUnknown`, the in-progress or final name already exists, or the backend's `open` throws. Also thrown by `InMemoryStore::create` for an existing path | `RawDataFileReader.cpp`, `RawDataFileWriter.cpp`, `InMemoryBackend.cpp` |
 | `FileCloseFailed` | file, message | Reader `close()`: the backend's `close()` throws anything. Writer `close()`: `get_stats()`/`close()` throws, the final name exists, or `rename_path` throws. Also logged (not thrown) by destructors for non-ERS exceptions | `RawDataFileReader.cpp`, `RawDataFileWriter.cpp` |
 | `FileWriteFailed` | record_id, file, message | Backend `write_record` throws a `std::exception`. The writer has then called `discard_record`; the message says "the partly written record was removed" or "the record may remain partly stored (...)" | `RawDataFileWriter.cpp` |
-| `FileClosed` | file | Reader: any data access after `close()` (`get_record_index`, and everything built on it, plus `get_backend`). Writer: `write()`, `record_exists()` or `get_backend()` after `close()` | both |
+| `FileClosed` | file | Reader: any data access after `close()` (`get_record_index`, and everything built on it, plus `get_backend`). Writer: `write()`, `contains()` or `get_backend()` after `close()` | both |
 | `RecordIDNotFound` | record_id, file | Reader: the record is not in the file | `RawDataFileReader.cpp` |
 | `SourceIDNotFound` | source_id, record_id, file | Reader `get_fragment`, `get_fragment_header`: the SourceID is not a fragment in the record's index | `RawDataFileReader.cpp` |
 | `RecordIndexReadFailed` | record_id, file, message | Reader: the backend's `read_record_index` throws | `RawDataFileReader.cpp` |
@@ -1131,9 +1132,9 @@ Binding choices:
 | Name | What it is |
 |---|---|
 | `open(path, backend="")` | Returns a `RawDataFile`. Not exported by `from daqdatafilelibs import *`, so that it doesn't shadow the builtin `open` (test `test_star_import_does_not_shadow_open`) |
-| `create(path, record_type, geo_id_map=None, backend="", inprogress_suffix=None, **metadata)` | Returns the C++-mirror `RawDataFileWriter`, which is a context manager. `record_type` is `"TriggerRecord"`, `"TimeSlice"` or a `RecordType`. Keywords set other `FileMetadata` fields. Unknown fields, and `stats`, `closing_timestamp_ms` and `layout_version`, give `TypeError`. Also not exported by `*` |
+| `create(path, record_type, geo_id_map=None, backend="", inprogress_suffix=None, **metadata)` | Returns the C++-mirror `RawDataFileWriter`, which is a context manager. `record_type` is `"TriggerRecord"`, `"TimeSlice"` or a `RecordType`. Keywords set other `FileMetadata` fields. Unknown fields, and `stats`, `closing_timestamp_ms`, `recovery_timestamp_ms` and `layout_version`, give `TypeError`. Also not exported by `*` |
 | `RawDataFile` | A file open for reading. Wraps a `RawDataFileReader` (attribute `reader`). Properties: `path`, `metadata`, `record_type` (a string), `geo_id_map`, `backend`, `record_ids` (sorted list). `len()`, `in`, iteration in record order, `records()`, and `f[rid]`, where `rid` is a `RecordID`, an `int` (sequence 0) or a `(number, sequence)` pair. A missing record gives `KeyError`. It is a context manager with the same add-note rule as above |
-| `Record` | One record, read lazily. On construction it holds only its index (`reader.get_record_index`). Attributes and properties: `id`, `index`, `number`, `sequence`, `header_source_id`, `header` (TimeSliceHeader for `"TimeSlice"` files, else TriggerRecordHeader). Methods: `source_ids(...)`, `geo_ids(...)` (both sorted), `fragment(source_id)`, `fragments(...)` (a generator in SourceID order), `assemble()` (the whole TriggerRecord or TimeSlice). `iter()` gives the fragments, and `len()` the number of fragments |
+| `Record` | One record, read lazily. On construction it holds only its index (`reader.get_record_index`). Attributes and properties: `id`, `index`, `number`, `sequence`, `header_source_id`, `header` (TimeSliceHeader for `"TimeSlice"` files, else TriggerRecordHeader). Methods: `source_ids(...)`, `geo_ids(...)` (both sorted), `fragment(source_id)`, `fragment_header(source_id)` (the `FragmentHeader` only), `fragments(...)` (a generator in SourceID order), `assemble()` (the whole TriggerRecord or TimeSlice). `iter()` gives the fragments, and `len()` the number of fragments |
 | `make_selector(subsystem=None, fragment_type=None, subdetector=None)` | A `daqdatafilelibs.SourceIDSelector`. Each criterion may be an enum value or its name, e.g. `"Detector_Readout"`, `"WIBEth"`, `"HD_TPC"`. Unknown names give `ValueError` |
 | `as_record_id(x)` | A `RecordID` from a `RecordID`, an `int` or a 2-sequence. Anything else gives `TypeError` |
 
@@ -1159,7 +1160,7 @@ with daqdatafilelibs.open(path) as source:
                 writer.write(record.assemble())
 ```
 
-The C++-mirror layer, from `test/python/test_daqdatafilelibs.py`:
+The C++-mirror layer, from `test/python/test_daqdatafilelibs.py` and (recovery) `hdf5libs:test/python/test_python_api.py`:
 
 ```python
 reader = daqdatafilelibs.open_raw_data_file("empty.rdfmem")
@@ -1182,7 +1183,7 @@ dataset-path functions are not provided. They are HDF5-only, and are available o
 
 | Status | Methods |
 |---|---|
-| **Supported** | `get_file_name`, `get_record_type`, `is_trigger_record_type`, `is_timeslice_type`, `get_recorded_size`, `get_all_record_ids` (sorted list of pairs), `get_record_header_source_id`, `get_fragment_source_ids` (set, no header), `get_source_ids_for_fragment_type`, `get_source_ids_for_subdetector`, `get_geo_ids` (set of encoded GeoIDs), `get_geo_ids_for_subdetector`, `get_frag(record, source_id)`, `get_trh`, `get_tsh`, `get_trigger_record`, `get_timeslice` |
+| **Supported** | `get_file_name`, `get_record_type`, `is_trigger_record_type`, `is_timeslice_type`, `get_recorded_size`, `get_all_record_ids` (sorted list of pairs), `get_record_header_source_id`, `get_fragment_source_ids` (set, no header), `get_source_ids_for_fragment_type`, `get_source_ids_for_subdetector`, `get_geo_ids` (set of encoded GeoIDs), `get_geo_ids_for_subdetector`, `get_frag(record, source_id)`, `get_frag_header(record, source_id)`, `get_trh`, `get_tsh`, `get_trigger_record`, `get_timeslice` |
 | **Deprecated** (`DeprecationWarning`: "daqdatafilelibs RawDataFile.X is deprecated; use Y") | `get_all_trigger_record_ids`, `get_all_timeslice_ids` (use `get_all_record_ids()` or `record_ids`. Both raise `TypeError` for a file of the other type), `get_source_ids` (includes the header's SourceID; use `get_fragment_source_ids()`), `get_source_ids_for_fragtype_and_subdetector` (use `record.source_ids(fragment_type=..., subdetector=...)`), `get_frag(record, geo_id)` with an `int` encoded GeoID (use the GeoID map. For a GeoID under several SourceIDs it takes the first, as `HDF5RawDataFile` did) |
 
 `hdf5libs.HDF5RawDataFile` itself warns that it is deprecated, and points to
@@ -1212,7 +1213,7 @@ The on-disk layout is the one `HDF5RawDataFile` writes: file layout version 8 (`
 | `record_exists` | The record's top-level group exists |
 | `write_record` | One dataset for the header and one per fragment, at paths from the layout (`get_record_header_path_elements`, `get_fragment_path_elements(record_id, source_id, fragment_type)`, with the fragment type taken from the index). Then stores the record-level SourceID-to-path map, fragment-type map and subdetector map, which readers use as the index. Deflate compression if `compression_level > 0`. Flushes after each dataset. Saves `m_stats` first, for `discard_record` |
 | `discard_record` | Unlinks the record's top-level group if it exists, and flushes. Restores `recorded_size` and `uncompressed_raw_data_size` from before the record; `total_file_size` becomes the file's size now, since HDF5 doesn't give the space back |
-| `get_stats` | `m_stats`: `uncompressed_raw_data_size` sums the bytes given, `recorded_size` sums `getStorageSize()`, and `total_file_size` is `getFileSize()` after the last dataset |
+| `get_stats` | `m_stats`: `uncompressed_raw_data_size` sums the bytes given, `recorded_size` sums `getStorageSize()` plus the size of any `fragment_header` attribute, and `total_file_size` is `getFileSize()` after the last dataset |
 | `close` | Moves the file out, writes `recorded_size`, `uncompressed_raw_data_size`, `total_file_size` and `closing_timestamp` (only if absent), and flushes |
 | `path_exists`, `rename_path` | Filesystem defaults |
 | `scan_for_recovery` | Opens the file read-only with an `HDF5ReaderBackend`. Sets the `has_*` flags from attribute presence. Lists the records, which throws if that fails (fail closed). For each record, counts the storage size and element count of every dataset that can be read. Sets `total_file_size` to the file size and `last_modified_ms` to `st_mtime * 1000` |
@@ -1234,14 +1235,11 @@ The on-disk layout is the one `HDF5RawDataFile` writes: file layout version 8 (`
 ### 11.3 Expert extras
 
 These are reached through `get_backend()`, never through the generic API:
-- **C++:** `get_file()` (the `HighFive::File`), `get_file_layout()`, `get_file_layout_version()`,
-  `is_legacy_layout()`, `get_record_type_name()`, `get_dataset_path(rid, sid)`,
-  `get_dataset_paths(group)` and `read_dataset(path)` on the reader. `get_file()` and
-  `get_file_layout()` on the writer.
+- **C++:** `get_file()` (the `HighFive::File`), `get_file_layout()`, `get_file_layout_version()`, `is_legacy_layout()`, `get_record_type_name()`, `get_dataset_path(rid, sid)`, `get_dataset_paths(group)`, `get_valid_dataset(path)`, `read_dataset(path)`, `read_fragment(path)` and `read_fragment_header(path)` on the reader. `get_file()`, `get_file_layout()` and `get_file_layout_version()` on the writer.
 - **Python** (`hdf5libs:pybindsrc/hdf5backend.cpp`): `HDF5ReaderBackend` binds
   `get_file_layout_version`, `get_attribute_names`, `has_attribute`, `get_attribute` (str, int or
   float, `KeyError` if absent), `is_legacy_layout`, `get_record_type_name`, `get_dataset_path`,
-  `get_dataset_paths` and `read_dataset` (returns `bytes`). `HDF5WriterBackend` binds
+  `get_dataset_paths`, `read_dataset`, `read_fragment` (both return `bytes`) and `read_fragment_header`. `HDF5WriterBackend` binds
   `get_file_layout_version`. The module also has `CURRENT_FILE_LAYOUT_VERSION` and
   `LAST_LEGACY_FILE_LAYOUT_VERSION`.
 
@@ -1553,7 +1551,7 @@ area) with an autouse fixture that clears the store:
 
 These are points visible in the code at the commits above. There are no `TODO`, `FIXME`, `XXX` or
 `REVIEW` markers in daqdatafilelibs. The only one in hdf5libs is a `FIXME` in a test
-app (`hdf5libs:test/apps/HDF5LIBS_TestDumpRecord.cpp:242`). Items 3 to 6 are also in the "Known
+app (`hdf5libs:test/apps/HDF5LIBS_TestDumpRecord.cpp:270`). Items 3 to 6 are also in the "Known
 limitations" list of `docs/README.md`.
 
 **Untested paths**
