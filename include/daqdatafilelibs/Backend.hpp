@@ -166,8 +166,9 @@ public:
 
   /// Called only after write_record() threw for this record: removes whatever part of the record
   /// it stored, so that record_exists() is false again and get_stats() no longer counts it (the
-  /// file size may stay as it is). The default throws std::runtime_error ("not supported"); the
-  /// generic writer then reports that the record may remain partly stored.
+  /// file size may stay as it is). The default throws std::runtime_error, saying that this format
+  /// can't remove a partly written record; the generic writer then reports that the record may
+  /// remain partly stored.
   virtual void discard_record(const daqdataformats::RecordID& record_id);
 
   virtual FileStats get_stats() const = 0;
