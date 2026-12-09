@@ -1,0 +1,80 @@
+/**
+ * @file Backend.cpp
+ *
+ * This is part of the DUNE DAQ Application Framework, copyright 2020.
+ * Licensing/copyright details are in the COPYING file that you should have
+ * received with this code.
+ */
+
+#include "daqdatafilelibs/Backend.hpp"
+#include "daqdatafilelibs/FileUtils.hpp"
+
+#include <cstdlib>
+#include <cstring>
+#include <filesystem>
+#include <new>
+#include <stdexcept>
+#include <string>
+
+namespace dunedaq::daqdatafilelibs {
+
+Blob
+allocate_blob(size_t size)
+{
+  // malloc(0) may return nullptr; always allocate at least one byte so that data is non-null
+  void* memory = std::malloc(size > 0 ? size : 1); // NOLINT(cppcoreguidelines-no-malloc)
+  if (memory == nullptr) {
+    throw std::bad_alloc();
+  }
+  return Blob{ blob_ptr_t(static_cast<char*>(memory)), size };
+}
+
+daqdataformats::FragmentHeader
+ReaderBackend::read_fragment_header(const daqdataformats::RecordID& record_id,
+                                    const daqdataformats::SourceID& source_id)
+{
+  Blob blob = read_blob(record_id, source_id);
+  daqdataformats::FragmentHeader header;
+  if (blob.size < sizeof(header)) {
+    throw std::length_error("stored data (" + std::to_string(blob.size) + " bytes) is shorter than a FragmentHeader");
+  }
+  std::memcpy(&header, blob.data.get(), sizeof(header));
+  if (header.size > blob.size) {
+    throw std::length_error("its FragmentHeader gives a size (" + std::to_string(header.size) +
+                            " bytes) larger than the stored data (" + std::to_string(blob.size) + " bytes)");
+  }
+  return header;
+}
+
+bool
+WriterBackend::path_exists(const std::string& path) const
+{
+  return std::filesystem::exists(path);
+}
+
+void
+WriterBackend::rename_path(const std::string& from, const std::string& to)
+{
+  rename_without_replacing(from, to);
+}
+
+void
+WriterBackend::discard_record(const daqdataformats::RecordID& record_id)
+{
+  throw std::runtime_error("this file format's backend can't remove a partly written record (" + record_id.to_string() +
+                           ")");
+}
+
+RecoveryScan
+WriterBackend::scan_for_recovery(const std::string& path)
+{
+  throw std::runtime_error("this file format's backend can't recover unfinished files (" + path + ")");
+}
+
+void
+WriterBackend::store_recovery_metadata(const std::string& path, const RecoveryScan&, const FileMetadata&)
+{
+  throw std::runtime_error("this file format's backend can't recover unfinished files (" + path + ")");
+}
+
+} // namespace dunedaq::daqdatafilelibs
